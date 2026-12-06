@@ -16,6 +16,7 @@ export interface UserProfile {
   semester: number;
   admissionYear: number;
   status: 'active' | 'inactive';
+  email?: string;
   avatarUrl?: string;
 }
 

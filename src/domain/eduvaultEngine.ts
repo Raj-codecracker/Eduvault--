@@ -123,6 +123,120 @@ export function canUserConfigureWorkflows(role: UserRole): boolean {
   return role === 'admin' || role === 'super_admin';
 }
 
+export function isTerminalRequestStatus(status: RequestStatus): boolean {
+  return ['Completed', 'Approved', 'Rejected', 'Cancelled'].includes(status);
+}
+
+export function getExpectedCompletionDate(createdAtIso: string, slaDays: number): string {
+  const created = new Date(createdAtIso);
+  if (Number.isNaN(created.getTime())) {
+    return 'TBD';
+  }
+  const target = new Date(created.getTime() + Math.max(1, slaDays) * 24 * 60 * 60 * 1000);
+  return target.toISOString().slice(0, 10);
+}
+
+export interface RequestProgressSummary {
+  stepNumber: number;
+  totalSteps: number;
+  nextApprover: string;
+  statusExplanation: string;
+  expectedDate: string;
+}
+
+export function getRequestProgressSummary(
+  request: ServiceRequest,
+  workflow?: WorkflowDefinition
+): RequestProgressSummary {
+  const stages = workflow?.stages?.length ? workflow.stages : ['Department Staff', 'HOD'];
+  const totalSteps = stages.length;
+  const slaDays = workflow?.slaDays ?? 2;
+  const expectedDate = getExpectedCompletionDate(request.createdAt, slaDays);
+
+  if (request.status === 'Completed') {
+    return {
+      stepNumber: totalSteps,
+      totalSteps,
+      nextApprover: 'Completed — Ready for download',
+      statusExplanation: request.certificateIssued
+        ? 'All stages approved and official certificate issued.'
+        : 'All approval stages finished.',
+      expectedDate: request.updatedAt.slice(0, 10),
+    };
+  }
+  if (request.status === 'Approved') {
+    return {
+      stepNumber: totalSteps,
+      totalSteps,
+      nextApprover: 'Approved — No further action needed',
+      statusExplanation: 'Final approval granted by authorized staff.',
+      expectedDate: request.updatedAt.slice(0, 10),
+    };
+  }
+  if (request.status === 'Rejected') {
+    return {
+      stepNumber: Math.min(totalSteps, request.currentStageIndex + 1),
+      totalSteps,
+      nextApprover: 'Closed — Rejected',
+      statusExplanation: request.rejectionReason || 'Request was rejected by reviewer.',
+      expectedDate: request.updatedAt.slice(0, 10),
+    };
+  }
+  if (request.status === 'Cancelled') {
+    return {
+      stepNumber: Math.min(totalSteps, request.currentStageIndex + 1),
+      totalSteps,
+      nextApprover: 'Closed — Cancelled by student',
+      statusExplanation: 'Withdrawn before final processing.',
+      expectedDate: request.updatedAt.slice(0, 10),
+    };
+  }
+  if (request.status === 'Pending Student Information') {
+    return {
+      stepNumber: Math.min(totalSteps, request.currentStageIndex + 1),
+      totalSteps,
+      nextApprover: `Student action needed · Then ${request.assignedRole}`,
+      statusExplanation: 'Reviewer requested additional details before advancing.',
+      expectedDate,
+    };
+  }
+
+  const stepNumber = Math.min(totalSteps, Math.max(1, request.currentStageIndex + 1));
+  return {
+    stepNumber,
+    totalSteps,
+    nextApprover: request.assignedRole || stages[stepNumber - 1] || 'Department Staff',
+    statusExplanation:
+      request.status === 'Submitted'
+        ? `Queued for initial review by ${request.assignedRole}.`
+        : `Currently under review at Stage ${stepNumber} of ${totalSteps}.`,
+    expectedDate,
+  };
+}
+
+export const ALLOWED_DOCUMENT_EXTENSIONS = ['pdf', 'png', 'jpg', 'jpeg'] as const;
+export const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
+
+export function validateDocumentUploadFile(
+  fileName: string,
+  fileSizeBytes: number
+): { valid: boolean; error?: string } {
+  const ext = fileName.trim().toLowerCase().split('.').pop() || '';
+  if (!ALLOWED_DOCUMENT_EXTENSIONS.includes(ext as (typeof ALLOWED_DOCUMENT_EXTENSIONS)[number])) {
+    return {
+      valid: false,
+      error: 'Unsupported file type. Allowed formats: PDF, PNG, JPG, JPEG.',
+    };
+  }
+  if (fileSizeBytes > MAX_DOCUMENT_SIZE_BYTES) {
+    return {
+      valid: false,
+      error: 'File exceeds the 10 MB size limit. Please upload a smaller file.',
+    };
+  }
+  return { valid: true };
+}
+
 export function advanceWorkflowRequest(
   request: ServiceRequest,
   workflow: WorkflowDefinition | undefined,

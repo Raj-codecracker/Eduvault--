@@ -64,7 +64,11 @@ export function AdminView() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-1.5 bg-white border border-slate-200 rounded-lg p-1 w-fit">
+      <div
+        role="tablist"
+        aria-label="Governance sections"
+        className="flex flex-wrap items-center gap-1.5 bg-white border border-slate-200 rounded-lg p-1 w-full sm:w-fit"
+      >
         {(
           [
             { id: 'workflows', label: 'Workflow Builder' },
@@ -212,7 +216,7 @@ export function AdminView() {
                     <ol className="space-y-1.5 text-xs text-slate-700 border-t border-slate-100 pt-3">
                       {wf.stages.map((stage, i) => (
                         <li key={i} className="flex items-center gap-2">
-                          <span className="font-mono text-slate-400">0{i + 1}.</span>
+                          <span className="font-mono text-slate-600">0{i + 1}.</span>
                           <span>{stage}</span>
                         </li>
                       ))}
@@ -249,7 +253,10 @@ export function AdminView() {
                   <tr key={u.uid} className="hover:bg-slate-50/70">
                     <td className="py-3 px-4">
                       <div className="font-medium text-[#0F1E36]">{u.displayName}</div>
-                      <div className="text-xs text-slate-500 font-mono">{u.enrollmentId}</div>
+                      <div className="text-xs text-slate-600 font-mono">{u.enrollmentId}</div>
+                      {u.email && (
+                        <div className="text-xs text-[#0F766E] truncate">{u.email}</div>
+                      )}
                     </td>
                     <td className="py-3 px-4 text-xs text-slate-600">{u.department}</td>
                     <td className="py-3 px-4 text-xs font-medium text-[#0F1E36]">

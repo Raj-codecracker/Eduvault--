@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, ShieldCheck } from 'lucide-react';
 import { useEduVault } from '../context/EduVaultContext';
 import { ROLE_LABELS } from '../domain/eduvaultEngine';
 
 export function ProfileView() {
-  const { currentUser, currentPrivateInfo, updateProfileContact, documents } = useEduVault();
+  const { authMode, currentUser, currentPrivateInfo, updateProfileContact, documents } =
+    useEduVault();
 
   const [phone, setPhone] = useState(currentPrivateInfo.phone);
   const [currentAddress, setCurrentAddress] = useState(currentPrivateInfo.currentAddress);
@@ -13,6 +14,14 @@ export function ProfileView() {
   const [savedNotice, setSavedNotice] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    setPhone(currentPrivateInfo.phone);
+    setCurrentAddress(currentPrivateInfo.currentAddress);
+    setGuardianName(currentPrivateInfo.guardianName);
+    setGuardianContact(currentPrivateInfo.guardianContact);
+  }, [currentUser.uid, currentPrivateInfo]);
+
+  const activeEmail = currentUser.email || currentPrivateInfo.email;
   const verifiedDocs = documents.filter(
     (d) => d.ownerId === currentUser.uid && d.status === 'Verified'
   ).length;
@@ -59,12 +68,16 @@ export function ProfileView() {
             <p className="text-sm text-slate-600">
               {ROLE_LABELS[currentUser.role]} · {currentUser.department}
             </p>
-            <p className="text-xs text-slate-500 font-mono mt-1">
+            <p className="text-xs text-slate-600 mt-1">
+              Account Email: <span className="font-medium text-[#0F1E36]">{activeEmail}</span> ·{' '}
+              <span>{authMode === 'firebase' ? 'Google Sign-In (Saved to Firestore)' : 'Demo Data (Session Only)'}</span>
+            </p>
+            <p className="text-xs text-slate-600 font-mono mt-0.5">
               ID: {currentUser.enrollmentId} · {currentUser.course} · Semester {currentUser.semester}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2 shrink-0">
+        <div className="flex items-center gap-2 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2 shrink-0">
           <ShieldCheck className="w-4 h-4" aria-hidden="true" />
           <span>{verifiedDocs} Verified Vault Records</span>
         </div>
@@ -75,12 +88,12 @@ export function ProfileView() {
           <h3 className="text-base font-bold text-[#0F1E36]">Institutional Identity</h3>
           <dl className="divide-y divide-slate-100 text-sm">
             <div className="py-2.5 flex justify-between gap-4">
-              <dt className="text-slate-500">Enrollment ID</dt>
+              <dt className="text-slate-600">Enrollment ID</dt>
               <dd className="font-mono font-medium text-[#0F1E36]">{currentUser.enrollmentId}</dd>
             </div>
             <div className="py-2.5 flex justify-between gap-4">
-              <dt className="text-slate-500">Institutional Email</dt>
-              <dd className="text-[#0F1E36] truncate">{currentPrivateInfo.email}</dd>
+              <dt className="text-slate-600">Account Email</dt>
+              <dd className="text-[#0F1E36] truncate">{activeEmail}</dd>
             </div>
             <div className="py-2.5 flex justify-between gap-4">
               <dt className="text-slate-500">Admission Year</dt>

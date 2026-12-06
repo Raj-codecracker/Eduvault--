@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowUpCircle, MessageSquarePlus, Plus, X } from 'lucide-react';
 import { StatusText } from '../components/StatusText';
 import { useEduVault } from '../context/EduVaultContext';
@@ -48,6 +48,15 @@ export function ComplaintsView() {
   // Thread / resolution
   const [commentText, setCommentText] = useState('');
   const [resolutionText, setResolutionText] = useState('');
+
+  useEffect(() => {
+    if (!formOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFormOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [formOpen]);
 
   const selected = complaints.find((c) => c.id === selectedId) || null;
 
@@ -232,7 +241,7 @@ export function ComplaintsView() {
                       <span>
                         {cm.authorName} · {cm.authorRole}
                       </span>
-                      <span className="font-mono text-slate-400">
+                      <span className="font-mono text-slate-600">
                         {cm.createdAt.slice(0, 16).replace('T', ' ')}
                       </span>
                     </div>

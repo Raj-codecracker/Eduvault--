@@ -7,8 +7,12 @@ import {
   canUserAccessRecord,
   generateComplaintCode,
   generateRequestCode,
+  getExpectedCompletionDate,
+  getRequestProgressSummary,
+  isTerminalRequestStatus,
   marksToGrade,
   searchEduVaultRecords,
+  validateDocumentUploadFile,
 } from './eduvaultEngine';
 import {
   SEED_ACADEMICS,
@@ -145,3 +149,26 @@ test('RBAC and search strictly isolate student records from peers', () => {
   assert.equal(staffSearch.documents.length, 1);
   assert.equal(staffSearch.users.length, 1);
 });
+
+test('timeline helpers compute expected SLA dates and terminal consistency', () => {
+  assert.equal(isTerminalRequestStatus('Approved'), true);
+  assert.equal(isTerminalRequestStatus('Completed'), true);
+  assert.equal(isTerminalRequestStatus('Under Review'), false);
+  assert.equal(getExpectedCompletionDate('2026-12-01T10:00:00Z', 3), '2026-12-04');
+
+  const leaveReq = SEED_REQUESTS[1];
+  const leaveWf = SEED_WORKFLOWS.find((w) => w.serviceType === leaveReq.serviceType);
+  const progress = getRequestProgressSummary(leaveReq, leaveWf);
+  assert.equal(progress.stepNumber, 1);
+  assert.equal(progress.totalSteps, 2);
+  assert.equal(progress.nextApprover, 'Faculty Advisor');
+  assert.equal(progress.expectedDate, '2026-12-04');
+});
+
+test('validateDocumentUploadFile enforces allowed file types and 10 MB size cap', () => {
+  assert.equal(validateDocumentUploadFile('marksheet.pdf', 512 * 1024).valid, true);
+  assert.equal(validateDocumentUploadFile('id_card.jpg', 2 * 1024 * 1024).valid, true);
+  assert.equal(validateDocumentUploadFile('archive.zip', 1024).valid, false);
+  assert.equal(validateDocumentUploadFile('huge.pdf', 12 * 1024 * 1024).valid, false);
+});
+

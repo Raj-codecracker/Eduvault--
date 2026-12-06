@@ -39,10 +39,8 @@ export async function ensureUserInFirestore(firebaseUser: User): Promise<{
   const userPath = `users/${uid}`;
   const privatePath = `users/${uid}/private/info`;
 
-  let role: UserRole = 'student';
-  if (firebaseUser.email === 'rajshukla119100@gmail.com') {
-    role = 'super_admin';
-  }
+  const isBootstrappedSuperAdmin = firebaseUser.email === 'rajshukla119100@gmail.com';
+  const defaultRole: UserRole = isBootstrappedSuperAdmin ? 'super_admin' : 'student';
 
   let profileData: UserProfile | null = null;
   try {
@@ -51,14 +49,15 @@ export async function ensureUserInFirestore(firebaseUser: User): Promise<{
       const d = snap.data();
       profileData = {
         uid,
-        displayName: String(d.displayName || firebaseUser.displayName || 'EduVault User'),
-        role: (d.role as UserRole) || role,
+        displayName: String(d.displayName || firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'EduVault User'),
+        role: isBootstrappedSuperAdmin ? 'super_admin' : ((d.role as UserRole) || defaultRole),
         department: String(d.department || 'Computer Science & Engineering'),
         enrollmentId: String(d.enrollmentId || `EDV-${uid.slice(0, 6).toUpperCase()}`),
         course: String(d.course || 'B.Tech Computer Science'),
         semester: Number(d.semester || 5),
         admissionYear: 2024,
         status: (d.status as 'active' | 'inactive') || 'active',
+        email: firebaseUser.email || undefined,
         avatarUrl: firebaseUser.photoURL || undefined,
       };
     } else {
@@ -67,10 +66,10 @@ export async function ensureUserInFirestore(firebaseUser: User): Promise<{
       await setDoc(doc(db, 'users', uid), {
         uid,
         displayName,
-        role: 'student',
-        department: 'Computer Science & Engineering',
+        role: defaultRole,
+        department: isBootstrappedSuperAdmin ? 'University Governance' : 'Computer Science & Engineering',
         enrollmentId,
-        course: 'B.Tech Computer Science',
+        course: isBootstrappedSuperAdmin ? 'Platform Governance' : 'B.Tech Computer Science',
         semester: 5,
         status: 'active',
         createdAt: serverTimestamp(),
@@ -79,13 +78,14 @@ export async function ensureUserInFirestore(firebaseUser: User): Promise<{
       profileData = {
         uid,
         displayName,
-        role: role === 'super_admin' ? 'super_admin' : 'student',
-        department: 'Computer Science & Engineering',
+        role: defaultRole,
+        department: isBootstrappedSuperAdmin ? 'University Governance' : 'Computer Science & Engineering',
         enrollmentId,
-        course: 'B.Tech Computer Science',
+        course: isBootstrappedSuperAdmin ? 'Platform Governance' : 'B.Tech Computer Science',
         semester: 5,
         admissionYear: 2024,
         status: 'active',
+        email: firebaseUser.email || undefined,
         avatarUrl: firebaseUser.photoURL || undefined,
       };
     }
@@ -111,7 +111,7 @@ export async function ensureUserInFirestore(firebaseUser: User): Promise<{
       const d = privSnap.data();
       privateInfo = {
         uid,
-        email: String(d.email || firebaseUser.email || ''),
+        email: firebaseUser.email || String(d.email || ''),
         phone: String(d.phone || ''),
         dob: String(d.dob || ''),
         gender: String(d.gender || ''),

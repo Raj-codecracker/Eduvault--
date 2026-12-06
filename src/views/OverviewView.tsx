@@ -10,6 +10,8 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -21,6 +23,7 @@ import {
   calculateAcademicSummary,
   calculateAttendancePercentage,
   isStaffRole,
+  isTerminalRequestStatus,
 } from '../domain/eduvaultEngine';
 import { postAiJson } from '../lib/api';
 
@@ -64,9 +67,10 @@ export function OverviewView() {
     : complaints.filter((c) => c.ownerId === currentUser.uid);
 
   const pendingRequests = scopedRequests.filter(
-    (r) => !['Completed', 'Cancelled', 'Rejected'].includes(r.status)
+    (r) => !isTerminalRequestStatus(r.status)
   );
   const pendingDocs = scopedDocs.filter((d) => d.status === 'Pending Verification');
+  const uniqueDocOwners = new Set(scopedDocs.map((d) => d.ownerId)).size;
   const pendingFeesTotal = scopedFees
     .filter((f) => f.status !== 'Paid')
     .reduce((acc, f) => acc + f.amount, 0);
@@ -95,7 +99,7 @@ export function OverviewView() {
         departmentSummary: departments.map((d) => ({
           department: d.name,
           pendingRequests: requests.filter(
-            (r) => r.department === d.name && r.status !== 'Completed'
+            (r) => r.department === d.name && !isTerminalRequestStatus(r.status)
           ).length,
           avgResolutionDays: 2.1,
           pendingVerifications: pendingDocs.length,
@@ -127,31 +131,47 @@ export function OverviewView() {
       <div className="space-y-6">
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white border border-slate-200 rounded-lg p-5">
-            <p className="text-xs font-medium text-slate-500">Overall Attendance</p>
+            <p className="text-xs font-medium text-slate-600">Overall Attendance</p>
             <p className="text-2xl font-bold text-[#0F1E36] font-mono tabular-nums mt-1">
               {summary.overallAttendance}%
             </p>
-            <p className="text-xs text-slate-500 mt-1">
-              {summary.lowAttendanceSubjects.length > 0
-                ? `${summary.lowAttendanceSubjects.length} subject below 75%`
-                : 'All subjects above 75%'}
+            <p
+              className={`text-xs mt-1 ${
+                summary.lowAttendanceSubjects.length > 0
+                  ? 'text-amber-800 font-medium'
+                  : 'text-slate-600'
+              }`}
+            >
+              {myAcademics.length === 0
+                ? 'No semester subjects recorded yet'
+                : summary.lowAttendanceSubjects.length > 0
+                ? `Below 75%: ${summary.lowAttendanceSubjects
+                    .map(
+                      (s) =>
+                        `${s.subjectCode} (${calculateAttendancePercentage(
+                          s.attendedClasses,
+                          s.totalClasses
+                        )}%)`
+                    )
+                    .join(', ')}`
+                : 'All subjects meet 75% minimum'}
             </p>
           </div>
           <div className="bg-white border border-slate-200 rounded-lg p-5">
-            <p className="text-xs font-medium text-slate-500">Semester {currentUser.semester} GPA</p>
+            <p className="text-xs font-medium text-slate-600">Semester {currentUser.semester} GPA</p>
             <p className="text-2xl font-bold text-[#0F1E36] font-mono tabular-nums mt-1">
               {summary.gpa.toFixed(2)}
             </p>
-            <p className="text-xs text-slate-500 mt-1 font-mono tabular-nums">
+            <p className="text-xs text-slate-600 mt-1 font-mono tabular-nums">
               {summary.totalCredits} Credits Enrolled
             </p>
           </div>
           <div className="bg-white border border-slate-200 rounded-lg p-5">
-            <p className="text-xs font-medium text-slate-500">Active Service Requests</p>
+            <p className="text-xs font-medium text-slate-600">Active Service Requests</p>
             <p className="text-2xl font-bold text-[#0F1E36] font-mono tabular-nums mt-1">
               {pendingRequests.length}
             </p>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-600 mt-1">
               {(() => {
                 const count = scopedRequests.filter((r) => r.certificateIssued).length;
                 return `${count} certificate${count === 1 ? '' : 's'} ready`;
@@ -159,11 +179,11 @@ export function OverviewView() {
             </p>
           </div>
           <div className="bg-white border border-slate-200 rounded-lg p-5">
-            <p className="text-xs font-medium text-slate-500">Pending Fee Balance</p>
+            <p className="text-xs font-medium text-slate-600">Pending Fee Balance</p>
             <p className="text-2xl font-bold text-[#0F1E36] font-mono tabular-nums mt-1">
               ₹{pendingFeesTotal.toLocaleString('en-IN')}
             </p>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-600 mt-1">
               {scopedFees.filter((f) => f.status === 'Paid').length} paid receipts stored
             </p>
           </div>
@@ -176,8 +196,8 @@ export function OverviewView() {
                 <h2 className="text-base font-bold text-[#0F1E36]">
                   Subject Attendance & Marks Overview
                 </h2>
-                <p className="text-xs text-slate-500">
-                  Semester {currentUser.semester} · {currentUser.course}
+                <p className="text-xs text-slate-600">
+                  Semester {currentUser.semester} · {currentUser.course} · Minimum required: 75%
                 </p>
               </div>
               <button
@@ -189,24 +209,48 @@ export function OverviewView() {
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={studentChartData} barGap={6}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="subject" tick={{ fontSize: 12, fill: '#475569' }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#475569' }} />
-                  <Tooltip />
-                  <Bar dataKey="attendance" name="Attendance %" fill="#0F1E36" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="score" name="Avg Marks" fill="#0D9488" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            {studentChartData.length === 0 ? (
+              <div className="h-64 flex items-center justify-center bg-[#F4F6FA] border border-slate-200 rounded-md p-6 text-center text-xs text-slate-600">
+                No semester subject records are linked to this account yet.
+              </div>
+            ) : (
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={studentChartData} barGap={6} margin={{ top: 10, right: 56, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                    <XAxis dataKey="subject" tick={{ fontSize: 12, fill: '#475569' }} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#475569' }} />
+                    <Tooltip />
+                    <ReferenceLine
+                      y={75}
+                      stroke="#B45309"
+                      strokeDasharray="4 4"
+                      label={{
+                        value: '75% min',
+                        position: 'right',
+                        fill: '#B45309',
+                        fontSize: 11,
+                      }}
+                    />
+                    <Bar dataKey="attendance" name="Attendance %" radius={[4, 4, 0, 0]}>
+                      {studentChartData.map((entry) => (
+                        <Cell
+                          key={entry.subject}
+                          fill={entry.attendance < 75 ? '#B45309' : '#0F1E36'}
+                        />
+                      ))}
+                    </Bar>
+                    <Bar dataKey="score" name="Avg Marks" fill="#0D9488" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
           </div>
 
           <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-6 flex flex-col justify-between gap-4">
             <div>
               <h2 className="text-base font-bold text-[#0F1E36]">Quick Student Actions</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-600 mt-0.5">
                 Start common institutional workflows directly from your dashboard.
               </p>
             </div>
@@ -220,10 +264,10 @@ export function OverviewView() {
                   <FileText className="w-4 h-4 text-[#0F766E] shrink-0" aria-hidden="true" />
                   <div>
                     <p className="text-sm font-semibold text-[#0F1E36]">Apply for Certificate or Leave</p>
-                    <p className="text-xs text-slate-500">Bonafide, Transcript, Leave, ID Replacement</p>
+                    <p className="text-xs text-slate-600">Bonafide, Transcript, Leave, ID Replacement</p>
                   </div>
                 </div>
-                <ArrowRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                <ArrowRight className="w-4 h-4 text-slate-500" aria-hidden="true" />
               </button>
 
               <button
@@ -235,12 +279,12 @@ export function OverviewView() {
                   <FolderLock className="w-4 h-4 text-[#0F766E] shrink-0" aria-hidden="true" />
                   <div>
                     <p className="text-sm font-semibold text-[#0F1E36]">Upload to Digital Document Vault</p>
-                    <p className="text-xs text-slate-500">
-                      {scopedDocs.length} documents · {pendingDocs.length} pending review
+                    <p className="text-xs text-slate-600">
+                      {scopedDocs.length} personal {scopedDocs.length === 1 ? 'document' : 'documents'} · {pendingDocs.length} pending verification
                     </p>
                   </div>
                 </div>
-                <ArrowRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                <ArrowRight className="w-4 h-4 text-slate-500" aria-hidden="true" />
               </button>
 
               <button
@@ -252,10 +296,10 @@ export function OverviewView() {
                   <Bot className="w-4 h-4 text-[#0F766E] shrink-0" aria-hidden="true" />
                   <div>
                     <p className="text-sm font-semibold text-[#0F1E36]">Ask EduVault AI Assistant</p>
-                    <p className="text-xs text-slate-500">Track statuses, find documents, or plan requests</p>
+                    <p className="text-xs text-slate-600">Track statuses, find documents, or plan requests</p>
                   </div>
                 </div>
-                <ArrowRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                <ArrowRight className="w-4 h-4 text-slate-500" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -273,21 +317,27 @@ export function OverviewView() {
                 View All Requests
               </button>
             </div>
-            <div className="divide-y divide-slate-100">
-              {scopedRequests.slice(0, 4).map((req) => (
-                <div key={req.id} className="py-3 flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#0F1E36] truncate">
-                      {req.serviceType}
-                    </p>
-                    <p className="text-xs text-slate-500 font-mono truncate">
-                      {req.requestCode} · Assigned: {req.assignedRole}
-                    </p>
+            {scopedRequests.length === 0 ? (
+              <p className="py-6 text-center text-xs text-slate-600">
+                No service requests submitted yet. Use Certificate & Service Requests to apply.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {scopedRequests.slice(0, 4).map((req) => (
+                  <div key={req.id} className="py-3 flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#0F1E36] truncate">
+                        {req.serviceType}
+                      </p>
+                      <p className="text-xs text-slate-600 font-mono truncate">
+                        {req.requestCode} · Assigned: {req.assignedRole}
+                      </p>
+                    </div>
+                    <StatusText status={req.status} />
                   </div>
-                  <StatusText status={req.status} />
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-6">
@@ -322,38 +372,38 @@ export function OverviewView() {
     <div className="space-y-6">
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 rounded-lg p-5">
-          <p className="text-xs font-medium text-slate-500">Pending Service Approvals</p>
+          <p className="text-xs font-medium text-slate-600">Pending Service Approvals</p>
           <p className="text-2xl font-bold text-[#0F1E36] font-mono tabular-nums mt-1">
             {pendingRequests.length}
           </p>
-          <p className="text-xs text-slate-500 mt-1">
-            {scopedRequests.filter((r) => r.status === 'Completed').length} completed total
+          <p className="text-xs text-slate-600 mt-1">
+            {scopedRequests.filter((r) => isTerminalRequestStatus(r.status)).length} closed or completed
           </p>
         </div>
         <div className="bg-white border border-slate-200 rounded-lg p-5">
-          <p className="text-xs font-medium text-slate-500">Document Verification Queue</p>
+          <p className="text-xs font-medium text-slate-600">Document Verification Queue</p>
           <p className="text-2xl font-bold text-[#0F1E36] font-mono tabular-nums mt-1">
             {pendingDocs.length}
           </p>
-          <p className="text-xs text-slate-500 mt-1">
-            {scopedDocs.filter((d) => d.status === 'Verified').length} verified records
+          <p className="text-xs text-slate-600 mt-1">
+            {scopedDocs.length} total across {uniqueDocOwners} {uniqueDocOwners === 1 ? 'student' : 'students'} · {scopedDocs.filter((d) => d.status === 'Verified').length} verified
           </p>
         </div>
         <div className="bg-white border border-slate-200 rounded-lg p-5">
-          <p className="text-xs font-medium text-slate-500">Open Grievances</p>
+          <p className="text-xs font-medium text-slate-600">Open Grievances</p>
           <p className="text-2xl font-bold text-[#0F1E36] font-mono tabular-nums mt-1">
             {scopedComplaints.filter((c) => !['Resolved', 'Closed'].includes(c.status)).length}
           </p>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-600 mt-1">
             {scopedComplaints.filter((c) => c.escalated).length} escalated priority
           </p>
         </div>
         <div className="bg-white border border-slate-200 rounded-lg p-5">
-          <p className="text-xs font-medium text-slate-500">Institutional Accounts</p>
+          <p className="text-xs font-medium text-slate-600">Institutional Accounts</p>
           <p className="text-2xl font-bold text-[#0F1E36] font-mono tabular-nums mt-1">
             {users.length}
           </p>
-          <p className="text-xs text-slate-500 mt-1">{departments.length} active departments</p>
+          <p className="text-xs text-slate-600 mt-1">{departments.length} active departments</p>
         </div>
       </section>
 

@@ -120,13 +120,13 @@ export function AnnouncementsView() {
                 <Megaphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{ann.department}</span>
               </div>
-              <span className="text-xs font-mono text-slate-400 shrink-0">
+              <span className="text-xs font-mono text-slate-600 shrink-0">
                 {ann.createdAt.slice(0, 10)}
               </span>
             </div>
             <h3 className="text-base font-bold text-[#0F1E36]">{ann.title}</h3>
             <p className="text-sm text-slate-600 leading-relaxed">{ann.body}</p>
-            <p className="text-xs text-slate-400 pt-1">
+            <p className="text-xs text-slate-600 pt-1">
               Published by {ann.authorName} · {ann.authorRole}
             </p>
           </article>

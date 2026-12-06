@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AuthGate } from './components/AuthGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Sidebar } from './components/Sidebar';
@@ -21,8 +21,12 @@ import { ProfileView } from './views/ProfileView';
 import { ServicesView } from './views/ServicesView';
 
 function EduVaultShell() {
-  const { authMode, activeSection } = useEduVault();
+  const { authMode, activeSection, logout } = useEduVault();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [authMode, activeSection]);
 
   if (authMode === 'unauthenticated') {
     return <AuthGate />;
@@ -34,6 +38,26 @@ function EduVaultShell() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         <TopBar onOpenMobileNav={() => setMobileNavOpen(true)} />
+
+        {authMode === 'sandbox' && (
+          <div
+            role="status"
+            aria-label="Demo mode notice"
+            className="no-print bg-amber-50 border-b border-amber-200 px-4 lg:px-8 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-950"
+          >
+            <p className="leading-relaxed">
+              <strong className="font-semibold">Demo data:</strong> Viewing preloaded sample records. Actions like upload, submit, verify, reject, and payment update this browser session only and do not save to the database.
+            </p>
+            <button
+              type="button"
+              onClick={logout}
+              className="self-start sm:self-auto px-3 py-1 text-xs font-semibold bg-white border border-amber-300 text-amber-950 rounded hover:bg-amber-100 whitespace-nowrap shrink-0"
+            >
+              Exit Demo &amp; Sign In
+            </button>
+          </div>
+        )}
+
         <main className="flex-1 p-4 lg:p-8 max-w-[1400px] w-full mx-auto">
           {activeSection === 'overview' && <OverviewView />}
           {activeSection === 'profile' && <ProfileView />}

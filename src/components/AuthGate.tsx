@@ -38,10 +38,10 @@ export function AuthGate() {
         <div className="shrink-0">
           <button
             type="button"
-            onClick={() => enterSandboxAsRole('student')}
-            className="px-4 py-2 text-sm font-medium bg-[#0F1E36] text-white rounded-md hover:bg-[#1A2F52] transition-colors whitespace-nowrap shrink-0"
+            onClick={signInWithGoogle}
+            className="px-4 py-2 text-sm font-medium bg-[#0D9488] text-white rounded-md hover:bg-[#0F766E] transition-colors whitespace-nowrap shrink-0"
           >
-            Open Student Portal
+            Sign in with Google
           </button>
         </div>
       </header>
@@ -70,22 +70,39 @@ export function AuthGate() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={signInWithGoogle}
-                className="px-5 py-2.5 text-sm font-medium bg-[#0D9488] text-white rounded-md hover:bg-[#0F766E] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
-              >
-                <span>Sign in with Google</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => enterSandboxAsRole('student')}
-                className="px-5 py-2.5 text-sm font-medium bg-white text-[#0F1E36] border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-              >
-                Launch Interactive Sandbox
-              </button>
+            <div className="space-y-4 pt-2">
+              <div className="p-4 bg-[#F4F6FA] border border-slate-200 rounded-lg space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-[#0F1E36]">
+                      Live Institutional Account
+                    </p>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Sign in with your Google email to save profile updates, uploads, and requests to Firestore.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={signInWithGoogle}
+                    className="px-5 py-2.5 text-sm font-medium bg-[#0D9488] text-white rounded-md hover:bg-[#0F766E] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+                  >
+                    <span>Sign in with Google</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+                <p className="text-xs text-slate-600">
+                  Prefer to explore first? Try the interactive demo below (sample data only, not saved).
+                </p>
+                <a
+                  href="#roles"
+                  className="text-xs font-semibold text-[#0F1E36] hover:text-[#0F766E] whitespace-nowrap"
+                >
+                  Browse Demo Roles ↓
+                </a>
+              </div>
             </div>
           </div>
 
@@ -109,16 +126,19 @@ export function AuthGate() {
           </div>
         </section>
 
-        <section id="roles" className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <section id="roles" className="space-y-4 bg-white border border-slate-200 rounded-lg p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
             <div>
               <h2 className="text-xl font-bold text-[#0F1E36]">
-                Role-Based Workspace Preview
+                Demo Sandbox Preview (Sample Data Only)
               </h2>
-              <p className="text-sm text-slate-600">
-                Select any institutional role below to inspect permissions, workflows, and dashboards immediately.
+              <p className="text-sm text-slate-600 mt-0.5">
+                Explore preloaded demo accounts by role. Changes in demo mode stay in this browser session and do not save to Firebase.
               </p>
             </div>
+            <span className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-md whitespace-nowrap self-start sm:self-auto">
+              Demo Mode · Not Saved
+            </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -127,15 +147,15 @@ export function AuthGate() {
                 key={role}
                 type="button"
                 onClick={() => enterSandboxAsRole(role)}
-                className="text-left bg-white border border-slate-200 rounded-lg p-5 hover:border-[#0D9488] transition-colors group flex flex-col justify-between gap-4"
+                className="text-left bg-[#F4F6FA] border border-slate-200 rounded-lg p-5 hover:border-[#0D9488] hover:bg-white transition-colors group flex flex-col justify-between gap-4"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-base font-semibold text-[#0F1E36] group-hover:text-[#0F766E] transition-colors">
-                      {ROLE_LABELS[role]}
+                      {ROLE_LABELS[role]} (Demo)
                     </span>
                     <ArrowRight
-                      className="w-4 h-4 text-slate-400 group-hover:text-[#0D9488] transition-colors shrink-0"
+                      className="w-4 h-4 text-slate-500 group-hover:text-[#0D9488] transition-colors shrink-0"
                       aria-hidden="true"
                     />
                   </div>
@@ -144,7 +164,7 @@ export function AuthGate() {
                   </p>
                 </div>
                 <span className="text-xs font-medium text-[#0F766E]">
-                  Enter {ROLE_LABELS[role]} Dashboard
+                  Launch {ROLE_LABELS[role]} Demo
                 </span>
               </button>
             ))}

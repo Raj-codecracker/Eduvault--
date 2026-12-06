@@ -178,14 +178,37 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
           const { profile, privateInfo } = await ensureUserInFirestore(user);
           setCurrentUser(profile);
           setPrivateInfoMap((prev) => ({ ...prev, [profile.uid]: privateInfo }));
+          setUsers((prev) => [profile, ...prev.filter((u) => u.uid !== profile.uid)]);
           setAuthMode('firebase');
           setAuthError(null);
-          const remote = await fetchUserScopedCollections(profile.uid, isStaffRole(profile.role));
-          if (remote.documents.length) setDocuments((prev) => [...remote.documents, ...prev.filter((d) => d.ownerId !== profile.uid)]);
-          if (remote.requests.length) setRequests((prev) => [...remote.requests, ...prev.filter((r) => r.ownerId !== profile.uid)]);
-          if (remote.fees.length) setFees((prev) => [...remote.fees, ...prev.filter((f) => f.ownerId !== profile.uid)]);
-          if (remote.complaints.length) setComplaints((prev) => [...remote.complaints, ...prev.filter((c) => c.ownerId !== profile.uid)]);
-          if (remote.notifications.length) setNotifications(remote.notifications);
+          const staffAccount = isStaffRole(profile.role);
+          const remote = await fetchUserScopedCollections(profile.uid, staffAccount);
+          if (staffAccount) {
+            setDocuments((prev) => [
+              ...remote.documents,
+              ...prev.filter((d) => !remote.documents.some((rd) => rd.id === d.id)),
+            ]);
+            setRequests((prev) => [
+              ...remote.requests,
+              ...prev.filter((r) => !remote.requests.some((rr) => rr.id === r.id)),
+            ]);
+            setFees((prev) => [
+              ...remote.fees,
+              ...prev.filter((f) => !remote.fees.some((rf) => rf.id === f.id)),
+            ]);
+            setComplaints((prev) => [
+              ...remote.complaints,
+              ...prev.filter((c) => !remote.complaints.some((rc) => rc.id === c.id)),
+            ]);
+          } else {
+            // Keep signed-in student workspace strictly isolated from demo student seed records
+            setAcademics([]);
+            setDocuments(remote.documents);
+            setRequests(remote.requests);
+            setFees(remote.fees);
+            setComplaints(remote.complaints);
+          }
+          setNotifications(remote.notifications);
         } catch (err) {
           setAuthError(err instanceof Error ? err.message : 'Failed to load profile from Firestore.');
         }
@@ -228,6 +251,18 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
   };
 
   const enterSandboxAsRole = (role: UserRole) => {
+    setUsers(SEED_USERS);
+    setDepartments(SEED_DEPARTMENTS);
+    setAcademics(SEED_ACADEMICS);
+    setDocuments(SEED_DOCUMENTS);
+    setRequests(SEED_REQUESTS);
+    setWorkflows(SEED_WORKFLOWS);
+    setFees(SEED_FEES);
+    setComplaints(SEED_COMPLAINTS);
+    setNotifications(SEED_NOTIFICATIONS);
+    setAnnouncements(SEED_ANNOUNCEMENTS);
+    setAuditLogs(SEED_AUDIT_LOGS);
+    setPrivateInfoMap(SEED_PRIVATE_INFO);
     const chosen = findSeedUserByRole(role);
     setCurrentUser(chosen);
     setAuthMode('sandbox');
@@ -236,6 +271,7 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
   };
 
   const switchSandboxRole = (role: UserRole) => {
+    if (authMode !== 'sandbox') return;
     const chosen = users.find((u) => u.role === role) || findSeedUserByRole(role);
     setCurrentUser(chosen);
     if (role === 'student' && activeSection === 'admin') {
@@ -256,6 +292,14 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
     if (firebaseUser) {
       await signOut(auth);
     }
+    setUsers(SEED_USERS);
+    setAcademics(SEED_ACADEMICS);
+    setDocuments(SEED_DOCUMENTS);
+    setRequests(SEED_REQUESTS);
+    setFees(SEED_FEES);
+    setComplaints(SEED_COMPLAINTS);
+    setNotifications(SEED_NOTIFICATIONS);
+    setCurrentUser(SEED_USERS[0]);
     setAuthMode('unauthenticated');
     setActiveSection('overview');
   };
@@ -355,7 +399,7 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
           ? {
               ...d,
               status,
-              verifiedBy: status === 'Verified' ? currentUser.displayName : d.verifiedBy,
+              verifiedBy: status === 'Verified' ? currentUser.displayName : undefined,
               rejectionReason: status === 'Rejected' ? reason || 'Document unreadable or mismatch.' : undefined,
               updatedAt: now,
             }

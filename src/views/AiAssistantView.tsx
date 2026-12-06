@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Bot, Send, ShieldAlert } from 'lucide-react';
 import { useEduVault } from '../context/EduVaultContext';
-import { calculateAcademicSummary } from '../domain/eduvaultEngine';
+import { calculateAcademicSummary, isTerminalRequestStatus } from '../domain/eduvaultEngine';
 import { postAiJson } from '../lib/api';
 
 interface ChatMessage {
@@ -65,7 +65,7 @@ export function AiAssistantView() {
           enrollmentId: currentUser.enrollmentId,
           attendancePercent: summary.overallAttendance,
           gpa: summary.gpa,
-          pendingRequestsCount: myRequests.filter((r) => r.status !== 'Completed').length,
+          pendingRequestsCount: myRequests.filter((r) => !isTerminalRequestStatus(r.status)).length,
           recentRequests: myRequests.slice(0, 5).map((r) => ({
             requestCode: r.requestCode,
             serviceType: r.serviceType,

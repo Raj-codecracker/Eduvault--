@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Download, Printer, ShieldCheck, X } from 'lucide-react';
 import type { FeeRecord, ServiceRequest } from '../domain/types';
 
@@ -8,6 +9,15 @@ interface CertificateModalProps {
 }
 
 export function CertificateModal({ request, fee, onClose }: CertificateModalProps) {
+  useEffect(() => {
+    if (!request && !fee) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [request, fee, onClose]);
+
   if (!request && !fee) return null;
 
   const handleDownloadTextCopy = () => {

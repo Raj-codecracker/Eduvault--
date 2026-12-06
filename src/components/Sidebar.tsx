@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import {
   BookOpen,
   Bot,
@@ -20,8 +21,18 @@ interface SidebarProps {
 }
 
 export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
-  const { currentUser, activeSection, setActiveSection } = useEduVault();
+  const { authMode, currentUser, currentPrivateInfo, activeSection, setActiveSection } =
+    useEduVault();
   const staff = isStaffRole(currentUser.role);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen, onCloseMobile]);
 
   const navItems: { id: NavSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
@@ -64,7 +75,8 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
             <div>
               <div className="text-lg font-bold tracking-tight text-white">EduVault</div>
               <div className="text-xs text-slate-300 mt-0.5">
-                {ROLE_LABELS[currentUser.role]} Workspace
+                {ROLE_LABELS[currentUser.role]} ·{' '}
+                {authMode === 'sandbox' ? 'Demo Mode' : 'Live Account'}
               </div>
             </div>
             <button
@@ -120,7 +132,12 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
               )}
               <div className="min-w-0">
                 <p className="text-sm font-medium text-white truncate">{currentUser.displayName}</p>
-                <p className="text-xs text-slate-300 font-mono truncate">{currentUser.enrollmentId}</p>
+                <p className="text-xs text-slate-300 truncate">
+                  {currentUser.email || currentPrivateInfo.email}
+                </p>
+                <p className="text-[11px] text-slate-300 font-mono truncate">
+                  {currentUser.enrollmentId}
+                </p>
               </div>
             </div>
           </div>
