@@ -12,11 +12,33 @@
         "enrollmentId": { "type": "string", "minLength": 1, "maxLength": 40 },
         "course": { "type": "string", "maxLength": 120 },
         "semester": { "type": "integer" },
+        "grantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "status": { "type": "string", "enum": ["active", "inactive"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "displayName", "role", "department", "status", "createdAt", "updatedAt"]
+    },
+    "MemberAccessGrant": {
+      "title": "MemberAccessGrant",
+      "description": "Super Admin pre-authorized member access grant keyed by deterministic email hash.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["student", "faculty", "coordinator", "hod", "admin", "super_admin"] },
+        "department": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "enrollmentId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "course": { "type": "string", "maxLength": 120 },
+        "semester": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedByEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "claimedUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "department", "enrollmentId", "status", "grantedBy", "grantedByEmail", "createdAt", "updatedAt"]
     },
     "UserPrivateInfo": {
       "title": "UserPrivateInfo",
@@ -278,6 +300,10 @@
     "/auditLogs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },
       "description": "System audit logs."
+    },
+    "/memberAccess/{grantId}": {
+      "schema": { "$ref": "#/entities/MemberAccessGrant" },
+      "description": "Super Admin pre-authorized member access grants."
     }
   }
 }

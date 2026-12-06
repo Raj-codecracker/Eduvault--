@@ -20,6 +20,23 @@ export interface UserProfile {
   avatarUrl?: string;
 }
 
+export interface MemberAccessGrant {
+  id: string;
+  email: string;
+  displayName: string;
+  role: UserRole;
+  department: string;
+  enrollmentId: string;
+  course: string;
+  semester: number;
+  status: 'active' | 'inactive';
+  grantedBy: string;
+  grantedByEmail: string;
+  claimedUid?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface UserPrivateInfo {
   uid: string;
   email: string;

@@ -7,6 +7,7 @@
 4. **Master Gate on Subcollections**: `/serviceRequests/{requestId}/history/{historyId}` verifies the parent `/serviceRequests/{requestId}` document exists and enforces access based on parent ownership or staff/admin role.
 5. **Terminal State Locking**: Once a service request reaches `'Completed'` or `'Cancelled'`, non-admin users cannot modify it.
 6. **Temporal & ID Integrity**: All document IDs match `^[a-zA-Z0-9_\\-]+$` (max 128 chars), and all `createdAt` / `updatedAt` timestamps equal `request.time`.
+7. **Super Admin Member Grants**: Only `isSuperAdmin()` (bootstrapped super admin email matched case-insensitively with `email_verified == true`, or active `super_admin` record) can create, update, or revoke `/memberAccess/{grantId}` grants or assign `'super_admin'` roles. A verified user may claim only their own matching email grant on `/users/{uid}`.
 
 ## 2. Dirty Dozen Adversarial Payloads
 1. **Self-Privilege Escalation on Create**: Student creates `/users/uid123` with `{ role: "super_admin" }` -> `PERMISSION_DENIED`.

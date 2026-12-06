@@ -1,23 +1,34 @@
 import { useState } from 'react';
-import { Plus, Save, Trash2 } from 'lucide-react';
+import { Plus, Save, ShieldAlert, Trash2, UserPlus } from 'lucide-react';
 import { StatusText } from '../components/StatusText';
 import { useEduVault } from '../context/EduVaultContext';
-import { ROLE_LABELS, canUserConfigureWorkflows } from '../domain/eduvaultEngine';
+import {
+  ROLE_LABELS,
+  canAssignRole,
+  canUserAddMembers,
+  canUserConfigureWorkflows,
+} from '../domain/eduvaultEngine';
 import type { UserRole, WorkflowDefinition } from '../domain/types';
 
 export function AdminView() {
   const {
+    authMode,
     currentUser,
     workflows,
     users,
+    memberGrants,
     departments,
     auditLogs,
     updateWorkflow,
     updateUserRoleAndStatus,
+    addMember,
+    updateMemberGrant,
+    revokeMemberGrant,
     addDepartment,
   } = useEduVault();
 
   const canConfigure = canUserConfigureWorkflows(currentUser.role);
+  const canAddMembers = canUserAddMembers(currentUser.role);
   const [activeTab, setActiveTab] = useState<'workflows' | 'users' | 'departments' | 'audit'>(
     'workflows'
   );
@@ -33,6 +44,21 @@ export function AdminView() {
   const [deptCode, setDeptCode] = useState('');
   const [hodName, setHodName] = useState('');
   const [coordName, setCoordName] = useState('');
+
+  // Super Admin Add Member & Grant Access state
+  const [memberName, setMemberName] = useState('');
+  const [memberEmail, setMemberEmail] = useState('');
+  const [memberRole, setMemberRole] = useState<UserRole>('faculty');
+  const [memberDept, setMemberDept] = useState(
+    departments[0]?.name || 'Computer Science & Engineering'
+  );
+  const [memberEnrollmentId, setMemberEnrollmentId] = useState('');
+  const [memberCourse, setMemberCourse] = useState('Institutional Staff');
+  const [memberSemester, setMemberSemester] = useState(1);
+  const [memberPassword, setMemberPassword] = useState('');
+  const [memberSubmitting, setMemberSubmitting] = useState(false);
+  const [memberFeedback, setMemberFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
 
   const startEditWorkflow = (wf: WorkflowDefinition) => {
     setEditingWfId(wf.id);
@@ -62,6 +88,30 @@ export function AdminView() {
     setCoordName('');
   };
 
+  const handleAddMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMemberFeedback(null);
+    setMemberSubmitting(true);
+    const res = await addMember({
+      displayName: memberName,
+      email: memberEmail,
+      role: memberRole,
+      department: memberDept,
+      enrollmentId: memberEnrollmentId,
+      course: memberCourse,
+      semester: memberSemester,
+      initialPassword: memberPassword.trim() || undefined,
+    });
+    setMemberSubmitting(false);
+    setMemberFeedback({ ok: res.ok, text: res.message });
+    if (res.ok) {
+      setMemberName('');
+      setMemberEmail('');
+      setMemberEnrollmentId('');
+      setMemberPassword('');
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div
@@ -80,6 +130,8 @@ export function AdminView() {
           <button
             key={tab.id}
             type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               activeTab === tab.id
@@ -98,7 +150,7 @@ export function AdminView() {
             <h2 className="text-base font-bold text-[#0F1E36]">
               Configurable Service Approval Workflows
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-600 mt-0.5">
               Define multi-stage routing and target SLA days per institutional service.
               {!canConfigure && ' Switch to Administrator or Super Admin to edit workflows.'}
             </p>
@@ -115,7 +167,7 @@ export function AdminView() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h3 className="text-sm font-bold text-[#0F1E36]">{wf.serviceType}</h3>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-600">
                         {wf.department} · SLA {wf.slaDays} day{wf.slaDays > 1 ? 's' : ''}
                       </p>
                     </div>
@@ -153,7 +205,10 @@ export function AdminView() {
                       <div className="space-y-2">
                         <p className="text-xs font-medium text-slate-700">Approval Stages</p>
                         {stagesDraft.map((st, idx) => (
-                          <div key={idx} className="flex items-center justify-between gap-2 text-xs bg-[#F4F6FA] px-3 py-2 rounded border border-slate-200">
+                          <div
+                            key={idx}
+                            className="flex items-center justify-between gap-2 text-xs bg-[#F4F6FA] px-3 py-2 rounded border border-slate-200"
+                          >
                             <span>
                               {idx + 1}. {st}
                             </span>
@@ -230,81 +285,428 @@ export function AdminView() {
       )}
 
       {activeTab === 'users' && (
-        <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200">
-            <h2 className="text-base font-bold text-[#0F1E36]">User Directory & Role Access</h2>
-            <p className="text-xs text-slate-500">
-              Manage institutional accounts across Student, Faculty, Coordinator, HOD, and Admin tiers.
-            </p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#F4F6FA] border-b border-slate-200 text-xs text-slate-600">
-                <tr>
-                  <th className="py-3 px-4 font-medium">Name & ID</th>
-                  <th className="py-3 px-4 font-medium">Department</th>
-                  <th className="py-3 px-4 font-medium">Role</th>
-                  <th className="py-3 px-4 font-medium">Status</th>
-                  {canConfigure && <th className="py-3 px-4 font-medium text-right">Governance</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {users.map((u) => (
-                  <tr key={u.uid} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4">
-                      <div className="font-medium text-[#0F1E36]">{u.displayName}</div>
-                      <div className="text-xs text-slate-600 font-mono">{u.enrollmentId}</div>
-                      {u.email && (
-                        <div className="text-xs text-[#0F766E] truncate">{u.email}</div>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-xs text-slate-600">{u.department}</td>
-                    <td className="py-3 px-4 text-xs font-medium text-[#0F1E36]">
-                      {canConfigure ? (
-                        <select
-                          aria-label={`Role for ${u.displayName}`}
-                          value={u.role}
-                          onChange={(e) =>
-                            updateUserRoleAndStatus(u.uid, e.target.value as UserRole, u.status)
-                          }
-                          className="px-2 py-1 border border-slate-300 rounded text-xs"
-                        >
-                          {Object.entries(ROLE_LABELS).map(([key, label]) => (
-                            <option key={key} value={key}>
-                              {label}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        ROLE_LABELS[u.role]
-                      )}
-                    </td>
-                    <td className="py-3 px-4">
-                      <StatusText status={u.status === 'active' ? 'Active' : 'Inactive'} />
-                    </td>
-                    {canConfigure && (
-                      <td className="py-3 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateUserRoleAndStatus(
-                              u.uid,
-                              u.role,
-                              u.status === 'active' ? 'inactive' : 'active'
-                            )
-                          }
-                          className="px-2.5 py-1 text-xs font-medium border border-slate-300 rounded hover:bg-slate-50"
-                        >
-                          {u.status === 'active' ? 'Deactivate' : 'Activate'}
-                        </button>
-                      </td>
-                    )}
+        <div className="space-y-6">
+          {canAddMembers ? (
+            <form
+              onSubmit={handleAddMember}
+              className="bg-white border border-slate-200 rounded-lg p-6 space-y-4"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                <div>
+                  <h2 className="text-base font-bold text-[#0F1E36] flex items-center gap-2">
+                    <UserPlus className="w-4 h-4 text-[#0D9488]" aria-hidden="true" />
+                    <span>Add New Member &amp; Grant Role Access</span>
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Super Admin governance: authorize an institutional email and assign their portal role. When they sign in with Google or email/password, their role activates automatically.
+                  </p>
+                </div>
+                <span className="text-xs font-medium text-[#0F766E] bg-teal-50 border border-teal-200 px-2.5 py-1 rounded self-start sm:self-auto whitespace-nowrap">
+                  Super Admin Only
+                </span>
+              </div>
+
+              {memberFeedback && (
+                <div
+                  role={memberFeedback.ok ? 'status' : 'alert'}
+                  className={`p-3 text-xs rounded-md border ${
+                    memberFeedback.ok
+                      ? 'bg-teal-50 border-teal-200 text-[#0F766E]'
+                      : 'bg-red-50 border-red-200 text-red-700'
+                  }`}
+                >
+                  {memberFeedback.text}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                  <label
+                    htmlFor="member-name"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Full Name
+                  </label>
+                  <input
+                    id="member-name"
+                    type="text"
+                    required
+                    value={memberName}
+                    onChange={(e) => setMemberName(e.target.value)}
+                    placeholder="e.g., Dr. Priya Nair"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="member-email"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Institutional Email
+                  </label>
+                  <input
+                    id="member-email"
+                    type="email"
+                    required
+                    value={memberEmail}
+                    onChange={(e) => setMemberEmail(e.target.value)}
+                    placeholder="priya.nair@university.edu"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="member-role"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Assigned Role Access
+                  </label>
+                  <select
+                    id="member-role"
+                    value={memberRole}
+                    onChange={(e) => {
+                      const nextRole = e.target.value as UserRole;
+                      setMemberRole(nextRole);
+                      setMemberCourse(
+                        nextRole === 'student'
+                          ? 'B.Tech Computer Science'
+                          : 'Institutional Staff'
+                      );
+                    }}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
+                  >
+                    {Object.entries(ROLE_LABELS).map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="member-dept"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Department
+                  </label>
+                  <select
+                    id="member-dept"
+                    value={memberDept}
+                    onChange={(e) => setMemberDept(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
+                  >
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.name}>
+                        {d.name}
+                      </option>
+                    ))}
+                    <option value="University Governance">University Governance</option>
+                    <option value="Academic Administration">Academic Administration</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="member-id"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Enrollment / Staff ID
+                  </label>
+                  <input
+                    id="member-id"
+                    type="text"
+                    value={memberEnrollmentId}
+                    onChange={(e) => setMemberEnrollmentId(e.target.value)}
+                    placeholder="Auto-generated if blank (e.g., FAC-088)"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="member-password"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Initial Password (Optional)
+                  </label>
+                  <input
+                    id="member-password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={memberPassword}
+                    onChange={(e) => setMemberPassword(e.target.value)}
+                    placeholder="Min 6 chars for direct email login"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md"
+                  />
+                </div>
+              </div>
+
+              {memberRole === 'student' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label
+                      htmlFor="member-course"
+                      className="block text-xs font-medium text-slate-700 mb-1"
+                    >
+                      Program / Course
+                    </label>
+                    <input
+                      id="member-course"
+                      type="text"
+                      value={memberCourse}
+                      onChange={(e) => setMemberCourse(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="member-semester"
+                      className="block text-xs font-medium text-slate-700 mb-1"
+                    >
+                      Semester
+                    </label>
+                    <input
+                      id="member-semester"
+                      type="number"
+                      min={1}
+                      max={12}
+                      value={memberSemester}
+                      onChange={(e) => setMemberSemester(Number(e.target.value))}
+                      className="w-28 px-3 py-2 text-sm border border-slate-300 rounded-md font-mono"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <p className="text-xs text-slate-600">
+                  {authMode === 'sandbox'
+                    ? 'Demo mode: New members update this browser session only.'
+                    : 'Leave Initial Password blank if the member will sign in using Google.'}
+                </p>
+                <button
+                  type="submit"
+                  disabled={memberSubmitting}
+                  className="px-4 py-2 text-xs font-medium bg-[#0D9488] text-white rounded-md hover:bg-[#0F766E] disabled:opacity-60 inline-flex items-center gap-1.5"
+                >
+                  <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{memberSubmitting ? 'Granting Access...' : 'Add Member & Grant Access'}</span>
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div
+              role="note"
+              className="bg-slate-50 border border-slate-200 rounded-lg p-4 flex items-start gap-3 text-xs text-slate-700"
+            >
+              <ShieldAlert className="w-4 h-4 text-[#0F1E36] shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <p className="font-semibold text-[#0F1E36]">
+                  Super Admin Required for Member Provisioning
+                </p>
+                <p className="mt-0.5">
+                  Adding new members, managing pre-authorized access grants, and assigning Super Admin privileges is restricted to the Super Admin role.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {canAddMembers && memberGrants.length > 0 && (
+            <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-200">
+                <h3 className="text-sm font-bold text-[#0F1E36]">
+                  Authorized Member Access Grants ({memberGrants.length})
+                </h3>
+                <p className="text-xs text-slate-600">
+                  Pre-authorized institutional emails and their assigned EduVault access tier.
+                </p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#F4F6FA] border-b border-slate-200 text-xs text-slate-600">
+                    <tr>
+                      <th className="py-3 px-4 font-medium">Member &amp; Email</th>
+                      <th className="py-3 px-4 font-medium">Department</th>
+                      <th className="py-3 px-4 font-medium">Granted Role</th>
+                      <th className="py-3 px-4 font-medium">Access Status</th>
+                      <th className="py-3 px-4 font-medium text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {memberGrants.map((g) => (
+                      <tr key={g.id} className="hover:bg-slate-50/70">
+                        <td className="py-3 px-4">
+                          <div className="font-medium text-[#0F1E36]">{g.displayName}</div>
+                          <div className="text-xs text-[#0F766E]">{g.email}</div>
+                          <div className="text-[11px] font-mono text-slate-600">
+                            {g.enrollmentId} · {g.claimedUid ? 'Linked Account' : 'Awaiting First Sign-In'}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-xs text-slate-600">{g.department}</td>
+                        <td className="py-3 px-4 text-xs">
+                          <select
+                            aria-label={`Granted role for ${g.email}`}
+                            value={g.role}
+                            onChange={(e) =>
+                              updateMemberGrant(g.id, e.target.value as UserRole, g.status)
+                            }
+                            className="px-2 py-1 border border-slate-300 rounded text-xs"
+                          >
+                            {Object.entries(ROLE_LABELS).map(([key, label]) => (
+                              <option key={key} value={key}>
+                                {label}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="py-3 px-4">
+                          <StatusText status={g.status === 'active' ? 'Active' : 'Inactive'} />
+                        </td>
+                        <td className="py-3 px-4 text-right space-x-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateMemberGrant(
+                                g.id,
+                                g.role,
+                                g.status === 'active' ? 'inactive' : 'active'
+                              )
+                            }
+                            className="px-2.5 py-1 text-xs font-medium border border-slate-300 rounded hover:bg-slate-50"
+                          >
+                            {g.status === 'active' ? 'Suspend' : 'Restore'}
+                          </button>
+                          {confirmRevokeId === g.id ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await revokeMemberGrant(g.id);
+                                  setConfirmRevokeId(null);
+                                }}
+                                className="px-2.5 py-1 text-xs font-medium bg-red-600 text-white rounded hover:bg-red-700"
+                              >
+                                Confirm Revoke
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmRevokeId(null)}
+                                className="px-2 py-1 text-xs text-slate-600 hover:underline"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmRevokeId(g.id)}
+                              className="px-2.5 py-1 text-xs font-medium text-red-700 border border-red-200 rounded hover:bg-red-50"
+                            >
+                              Revoke
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200">
+              <h2 className="text-base font-bold text-[#0F1E36]">User Directory &amp; Role Access</h2>
+              <p className="text-xs text-slate-600">
+                Manage institutional accounts across Student, Faculty, Coordinator, HOD, and Admin tiers.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-[#F4F6FA] border-b border-slate-200 text-xs text-slate-600">
+                  <tr>
+                    <th className="py-3 px-4 font-medium">Name &amp; ID</th>
+                    <th className="py-3 px-4 font-medium">Department</th>
+                    <th className="py-3 px-4 font-medium">Role</th>
+                    <th className="py-3 px-4 font-medium">Status</th>
+                    {canConfigure && <th className="py-3 px-4 font-medium text-right">Governance</th>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {users.map((u) => {
+                    const rowLockedForActor =
+                      !canAddMembers && u.role === 'super_admin';
+                    return (
+                      <tr key={u.uid} className="hover:bg-slate-50/70">
+                        <td className="py-3 px-4">
+                          <div className="font-medium text-[#0F1E36]">{u.displayName}</div>
+                          <div className="text-xs text-slate-600 font-mono">{u.enrollmentId}</div>
+                          {u.email && (
+                            <div className="text-xs text-[#0F766E] truncate">{u.email}</div>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-xs text-slate-600">{u.department}</td>
+                        <td className="py-3 px-4 text-xs font-medium text-[#0F1E36]">
+                          {canConfigure && !rowLockedForActor ? (
+                            <select
+                              aria-label={`Role for ${u.displayName}`}
+                              value={u.role}
+                              onChange={(e) =>
+                                updateUserRoleAndStatus(
+                                  u.uid,
+                                  e.target.value as UserRole,
+                                  u.status
+                                )
+                              }
+                              className="px-2 py-1 border border-slate-300 rounded text-xs"
+                            >
+                              {Object.entries(ROLE_LABELS)
+                                .filter(([key]) =>
+                                  canAssignRole(currentUser.role, key as UserRole)
+                                )
+                                .map(([key, label]) => (
+                                  <option key={key} value={key}>
+                                    {label}
+                                  </option>
+                                ))}
+                            </select>
+                          ) : (
+                            ROLE_LABELS[u.role]
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          <StatusText status={u.status === 'active' ? 'Active' : 'Inactive'} />
+                        </td>
+                        {canConfigure && (
+                          <td className="py-3 px-4 text-right">
+                            {!rowLockedForActor && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateUserRoleAndStatus(
+                                    u.uid,
+                                    u.role,
+                                    u.status === 'active' ? 'inactive' : 'active'
+                                  )
+                                }
+                                className="px-2.5 py-1 text-xs font-medium border border-slate-300 rounded hover:bg-slate-50"
+                              >
+                                {u.status === 'active' ? 'Deactivate' : 'Activate'}
+                              </button>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
       )}
 
       {activeTab === 'departments' && (
@@ -406,7 +808,7 @@ export function AdminView() {
         <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-200">
             <h2 className="text-base font-bold text-[#0F1E36]">Institutional Audit Logs</h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               Chronological record of approvals, document verifications, and governance actions.
             </p>
           </div>
@@ -423,12 +825,12 @@ export function AdminView() {
               <tbody className="divide-y divide-slate-100">
                 {auditLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono text-xs text-slate-500">
+                    <td className="py-3 px-4 font-mono text-xs text-slate-600">
                       {log.createdAt.slice(0, 19).replace('T', ' ')}
                     </td>
                     <td className="py-3 px-4 text-xs">
                       <span className="font-medium text-[#0F1E36]">{log.actorName}</span>{' '}
-                      <span className="text-slate-500">({ROLE_LABELS[log.actorRole]})</span>
+                      <span className="text-slate-600">({ROLE_LABELS[log.actorRole]})</span>
                     </td>
                     <td className="py-3 px-4 text-xs text-[#0F1E36]">{log.action}</td>
                     <td className="py-3 px-4 font-mono text-xs text-slate-600">

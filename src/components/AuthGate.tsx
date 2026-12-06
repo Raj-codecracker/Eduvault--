@@ -1,4 +1,5 @@
-import { ArrowRight, Building2, FileCheck2, ShieldCheck, Workflow } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, Building2, FileCheck2, KeyRound, ShieldCheck, Workflow } from 'lucide-react';
 import campusArchBanner from '../assets/images/campus_arch_banner_1796486664932.jpg';
 import { useEduVault } from '../context/EduVaultContext';
 import { ROLE_LABELS } from '../domain/eduvaultEngine';
@@ -10,13 +11,35 @@ const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
   coordinator: 'Department request triage, document verification, and escalation tracking.',
   hod: 'Department analytics, final request approvals, and faculty oversight.',
   admin: 'Institutional records, workflow builder, fee management, and audit logs.',
-  super_admin: 'Multi-department governance, role administration, and system-wide insights.',
+  super_admin: 'Multi-department governance, member access grants, and system-wide insights.',
 };
 
 export function AuthGate() {
-  const { enterSandboxAsRole, signInWithGoogle, authError } = useEduVault();
+  const { enterSandboxAsRole, signInWithGoogle, signInWithEmail, sendPasswordReset, authError } =
+    useEduVault();
+
+  const [loginMethod, setLoginMethod] = useState<'google' | 'password'>('google');
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [resetMessage, setResetMessage] = useState<string | null>(null);
 
   const roles: UserRole[] = ['student', 'faculty', 'coordinator', 'hod', 'admin', 'super_admin'];
+
+  const handlePasswordSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResetMessage(null);
+    if (!emailInput.trim() || !passwordInput) return;
+    setIsSubmitting(true);
+    await signInWithEmail(emailInput, passwordInput);
+    setIsSubmitting(false);
+  };
+
+  const handlePasswordReset = async () => {
+    setResetMessage(null);
+    const res = await sendPasswordReset(emailInput);
+    setResetMessage(res.message);
+  };
 
   return (
     <div className="min-h-screen bg-[#F4F6FA] flex flex-col">
@@ -70,26 +93,130 @@ export function AuthGate() {
               </div>
             )}
 
+            {resetMessage && (
+              <div
+                role="status"
+                className="p-3 text-xs text-[#0F766E] bg-teal-50 border border-teal-200 rounded-md"
+              >
+                {resetMessage}
+              </div>
+            )}
+
             <div className="space-y-4 pt-2">
               <div className="p-4 bg-[#F4F6FA] border border-slate-200 rounded-lg space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-xs font-semibold text-[#0F1E36]">
                       Live Institutional Account
                     </p>
                     <p className="text-xs text-slate-600 mt-0.5">
-                      Sign in with your Google email to save profile updates, uploads, and requests to Firestore.
+                      Sign in with Google or your institutional email &amp; password to sync with Firestore.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={signInWithGoogle}
-                    className="px-5 py-2.5 text-sm font-medium bg-[#0D9488] text-white rounded-md hover:bg-[#0F766E] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+                  <div
+                    role="tablist"
+                    aria-label="Sign-in method"
+                    className="inline-flex bg-white border border-slate-200 rounded-md p-0.5 shrink-0"
                   >
-                    <span>Sign in with Google</span>
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={loginMethod === 'google'}
+                      onClick={() => setLoginMethod('google')}
+                      className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${
+                        loginMethod === 'google'
+                          ? 'bg-[#0F1E36] text-white'
+                          : 'text-slate-600 hover:text-[#0F1E36]'
+                      }`}
+                    >
+                      Google
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={loginMethod === 'password'}
+                      onClick={() => setLoginMethod('password')}
+                      className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${
+                        loginMethod === 'password'
+                          ? 'bg-[#0F1E36] text-white'
+                          : 'text-slate-600 hover:text-[#0F1E36]'
+                      }`}
+                    >
+                      Email &amp; Password
+                    </button>
+                  </div>
                 </div>
+
+                {loginMethod === 'google' ? (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={signInWithGoogle}
+                      className="w-full sm:w-auto px-5 py-2.5 text-sm font-medium bg-[#0D9488] text-white rounded-md hover:bg-[#0F766E] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                    >
+                      <span>Sign in with Google</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handlePasswordSignIn} className="space-y-3 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label
+                          htmlFor="auth-email"
+                          className="block text-xs font-medium text-slate-700 mb-1"
+                        >
+                          Institutional Email
+                        </label>
+                        <input
+                          id="auth-email"
+                          type="email"
+                          required
+                          autoComplete="email"
+                          value={emailInput}
+                          onChange={(e) => setEmailInput(e.target.value)}
+                          placeholder="name@university.edu"
+                          className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#0D9488]"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="auth-password"
+                          className="block text-xs font-medium text-slate-700 mb-1"
+                        >
+                          Password
+                        </label>
+                        <input
+                          id="auth-password"
+                          type="password"
+                          required
+                          autoComplete="current-password"
+                          value={passwordInput}
+                          onChange={(e) => setPasswordInput(e.target.value)}
+                          placeholder="Enter password"
+                          className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#0D9488]"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={handlePasswordReset}
+                        className="text-xs font-medium text-[#0F766E] hover:underline"
+                      >
+                        Forgot password?
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSubmitting}
+                        className="px-4 py-2 text-sm font-medium bg-[#0D9488] text-white rounded-md hover:bg-[#0F766E] disabled:opacity-60 inline-flex items-center gap-1.5"
+                      >
+                        <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{isSubmitting ? 'Signing in...' : 'Sign in with Email'}</span>
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 px-1">

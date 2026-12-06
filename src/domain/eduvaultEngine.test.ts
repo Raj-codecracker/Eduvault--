@@ -4,15 +4,21 @@ import {
   advanceWorkflowRequest,
   calculateAcademicSummary,
   calculateAttendancePercentage,
+  canAssignRole,
   canUserAccessRecord,
+  canUserAddMembers,
+  emailToGrantId,
   generateComplaintCode,
   generateRequestCode,
   getExpectedCompletionDate,
   getRequestProgressSummary,
+  isBootstrappedSuperAdminEmail,
   isTerminalRequestStatus,
   marksToGrade,
+  normalizeMemberEmail,
   searchEduVaultRecords,
   validateDocumentUploadFile,
+  validateNewMemberInput,
 } from './eduvaultEngine';
 import {
   SEED_ACADEMICS,
@@ -170,5 +176,54 @@ test('validateDocumentUploadFile enforces allowed file types and 10 MB size cap'
   assert.equal(validateDocumentUploadFile('id_card.jpg', 2 * 1024 * 1024).valid, true);
   assert.equal(validateDocumentUploadFile('archive.zip', 1024).valid, false);
   assert.equal(validateDocumentUploadFile('huge.pdf', 12 * 1024 * 1024).valid, false);
+});
+
+test('Super Admin member access helpers enforce strict role permissions and deterministic grant IDs', () => {
+  assert.equal(canUserAddMembers('super_admin'), true);
+  assert.equal(canUserAddMembers('admin'), false);
+  assert.equal(canUserAddMembers('hod'), false);
+  assert.equal(canUserAddMembers('student'), false);
+
+  assert.equal(canAssignRole('super_admin', 'super_admin'), true);
+  assert.equal(canAssignRole('admin', 'super_admin'), false);
+  assert.equal(canAssignRole('admin', 'faculty'), true);
+  assert.equal(canAssignRole('hod', 'faculty'), false);
+
+  assert.equal(isBootstrappedSuperAdminEmail('Rajshukla119100@gmail.com'), true);
+  assert.equal(isBootstrappedSuperAdminEmail('  rajshukla119100@gmail.com '), true);
+  assert.equal(isBootstrappedSuperAdminEmail('someone@gmail.com'), false);
+
+  assert.equal(normalizeMemberEmail('  Priya.Nair@University.EDU '), 'priya.nair@university.edu');
+  const grantA = emailToGrantId('Priya.Nair@University.edu');
+  const grantB = emailToGrantId('priya.nair@university.edu');
+  assert.equal(grantA, grantB);
+  assert.match(grantA, /^[a-zA-Z0-9_\-]+$/);
+  assert.ok(grantA.length <= 128);
+
+  const valid = validateNewMemberInput({
+    displayName: 'Dr. Priya Nair',
+    email: 'Priya.Nair@University.edu',
+    role: 'faculty',
+    department: 'Computer Science & Engineering',
+  });
+  assert.equal(valid.valid, true);
+  assert.equal(valid.normalizedEmail, 'priya.nair@university.edu');
+
+  const badEmail = validateNewMemberInput({
+    displayName: 'Dr. Priya Nair',
+    email: 'not-an-email',
+    role: 'faculty',
+    department: 'CSE',
+  });
+  assert.equal(badEmail.valid, false);
+
+  const shortPass = validateNewMemberInput({
+    displayName: 'Dr. Priya Nair',
+    email: 'priya@university.edu',
+    role: 'faculty',
+    department: 'CSE',
+    initialPassword: '123',
+  });
+  assert.equal(shortPass.valid, false);
 });
 

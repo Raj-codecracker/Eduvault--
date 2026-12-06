@@ -2,10 +2,15 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   advanceWorkflowRequest,
+  canAssignRole,
+  canUserAddMembers,
+  emailToGrantId,
   generateComplaintCode,
   generateRequestCode,
   isStaffRole,
   marksToGrade,
+  normalizeMemberEmail,
+  validateNewMemberInput,
   type WorkflowAction,
 } from '../domain/eduvaultEngine';
 import {
@@ -21,7 +26,6 @@ import {
   SEED_REQUESTS,
   SEED_USERS,
   SEED_WORKFLOWS,
-  STUDENT_UID,
 } from '../domain/seedData';
 import type {
   AcademicRecord,
@@ -35,6 +39,7 @@ import type {
   DocumentCategory,
   DocumentStatus,
   FeeRecord,
+  MemberAccessGrant,
   NotificationItem,
   ServiceRequest,
   UserPrivateInfo,
@@ -43,13 +48,23 @@ import type {
   VaultDocument,
   WorkflowDefinition,
 } from '../domain/types';
-import { auth, googleAuthProvider } from '../lib/firebase';
+import {
+  auth,
+  googleAuthProvider,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+} from '../lib/firebase';
 import {
   ensureUserInFirestore,
   fetchUserScopedCollections,
   persistComplaintToFirestore,
   persistDocumentToFirestore,
   persistServiceRequestToFirestore,
+  persistUserRoleAndStatusInFirestore,
+  provisionMemberGrantInFirestore,
+  revokeMemberGrantInFirestore,
+  updateMemberGrantInFirestore,
   updatePrivateProfileInFirestore,
   updateServiceRequestInFirestore,
 } from '../lib/firestoreSync';
@@ -66,9 +81,21 @@ export type NavSection =
   | 'assistant'
   | 'admin';
 
+export interface AddMemberInput {
+  displayName: string;
+  email: string;
+  role: UserRole;
+  department: string;
+  enrollmentId: string;
+  course: string;
+  semester: number;
+  initialPassword?: string;
+}
+
 interface EduVaultContextValue {
   authMode: 'unauthenticated' | 'sandbox' | 'firebase';
   authError: string | null;
+  needsEmailVerification: boolean;
   isLoadingAuth: boolean;
   firebaseUser: User | null;
   currentUser: UserProfile;
@@ -78,9 +105,14 @@ interface EduVaultContextValue {
   enterSandboxAsRole: (role: UserRole) => void;
   switchSandboxRole: (role: UserRole) => void;
   signInWithGoogle: () => Promise<void>;
+  signInWithEmail: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  sendPasswordReset: (email: string) => Promise<{ ok: boolean; message: string }>;
+  resendVerificationEmail: () => Promise<{ ok: boolean; message: string }>;
+  refreshFirebaseAuthUser: () => Promise<void>;
   logout: () => Promise<void>;
 
   users: UserProfile[];
+  memberGrants: MemberAccessGrant[];
   departments: Department[];
   academics: AcademicRecord[];
   documents: VaultDocument[];
@@ -132,7 +164,10 @@ interface EduVaultContextValue {
   markAllNotificationsRead: () => void;
   publishAnnouncement: (input: { title: string; body: string; department: string }) => void;
   updateWorkflow: (workflowId: string, stages: string[], slaDays: number) => void;
-  updateUserRoleAndStatus: (uid: string, role: UserRole, status: 'active' | 'inactive') => void;
+  updateUserRoleAndStatus: (uid: string, role: UserRole, status: 'active' | 'inactive') => Promise<void>;
+  addMember: (input: AddMemberInput) => Promise<{ ok: boolean; message: string }>;
+  updateMemberGrant: (grantId: string, role: UserRole, status: 'active' | 'inactive') => Promise<void>;
+  revokeMemberGrant: (grantId: string) => Promise<void>;
   addDepartment: (input: { name: string; code: string; hodName: string; coordinatorName: string }) => void;
 }
 
@@ -140,6 +175,23 @@ const EduVaultContext = createContext<EduVaultContextValue | null>(null);
 
 function findSeedUserByRole(role: UserRole): UserProfile {
   return SEED_USERS.find((u) => u.role === role) || SEED_USERS[0];
+}
+
+function formatFirebaseAuthError(err: unknown): string {
+  const code = (err as { code?: string })?.code || '';
+  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+    return 'Incorrect email or password. Double-check your credentials or reset your password.';
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return 'Email/Password sign-in is not yet enabled in Firebase Console (Authentication -> Sign-in method). Use Google sign-in or enable Email/Password in Firebase Console.';
+  }
+  if (code === 'auth/too-many-requests') {
+    return 'Too many unsuccessful sign-in attempts. Please wait a moment or reset your password.';
+  }
+  if (code === 'auth/invalid-email') {
+    return 'Please enter a valid email address.';
+  }
+  return err instanceof Error ? err.message : 'Authentication failed.';
 }
 
 export function EduVaultProvider({ children }: { children: React.ReactNode }) {
@@ -151,6 +203,7 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
     autostart ? 'sandbox' : 'unauthenticated'
   );
   const [authError, setAuthError] = useState<string | null>(null);
+  const [needsEmailVerification, setNeedsEmailVerification] = useState<boolean>(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState<boolean>(true);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
 
@@ -159,6 +212,7 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
   const [activeSection, setActiveSection] = useState<NavSection>('overview');
 
   const [users, setUsers] = useState<UserProfile[]>(SEED_USERS);
+  const [memberGrants, setMemberGrants] = useState<MemberAccessGrant[]>([]);
   const [departments, setDepartments] = useState<Department[]>(SEED_DEPARTMENTS);
   const [academics, setAcademics] = useState<AcademicRecord[]>(SEED_ACADEMICS);
   const [documents, setDocuments] = useState<VaultDocument[]>(SEED_DOCUMENTS);
@@ -170,48 +224,77 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
   const [announcements, setAnnouncements] = useState<Announcement[]>(SEED_ANNOUNCEMENTS);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(SEED_AUDIT_LOGS);
 
+  const hydrateFirebaseUser = async (user: User) => {
+    const { profile, privateInfo, needsEmailVerification: unverified } = await ensureUserInFirestore(user);
+    setCurrentUser(profile);
+    setNeedsEmailVerification(unverified);
+    setPrivateInfoMap((prev) => ({ ...prev, [profile.uid]: privateInfo }));
+    setAuthMode('firebase');
+    setAuthError(null);
+
+    if (unverified) {
+      setUsers([profile]);
+      setMemberGrants([]);
+      setAcademics([]);
+      setDocuments([]);
+      setRequests([]);
+      setFees([]);
+      setComplaints([]);
+      setNotifications([]);
+      return;
+    }
+
+    const staffAccount = isStaffRole(profile.role);
+    const isSuperAdminAccount = profile.role === 'super_admin';
+    const remote = await fetchUserScopedCollections(profile.uid, staffAccount, isSuperAdminAccount);
+
+    if (staffAccount) {
+      const mergedUsers = [
+        profile,
+        ...remote.users.filter((u) => u.uid !== profile.uid),
+      ];
+      setUsers(mergedUsers);
+      setMemberGrants(remote.memberGrants);
+      setDocuments((prev) => [
+        ...remote.documents,
+        ...prev.filter((d) => !remote.documents.some((rd) => rd.id === d.id)),
+      ]);
+      setRequests((prev) => [
+        ...remote.requests,
+        ...prev.filter((r) => !remote.requests.some((rr) => rr.id === r.id)),
+      ]);
+      setFees((prev) => [
+        ...remote.fees,
+        ...prev.filter((f) => !remote.fees.some((rf) => rf.id === f.id)),
+      ]);
+      setComplaints((prev) => [
+        ...remote.complaints,
+        ...prev.filter((c) => !remote.complaints.some((rc) => rc.id === c.id)),
+      ]);
+    } else {
+      setUsers([profile]);
+      setMemberGrants([]);
+      // Keep signed-in student workspace strictly isolated from demo student seed records
+      setAcademics([]);
+      setDocuments(remote.documents);
+      setRequests(remote.requests);
+      setFees(remote.fees);
+      setComplaints(remote.complaints);
+    }
+    setNotifications(remote.notifications);
+  };
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       if (user) {
         try {
-          const { profile, privateInfo } = await ensureUserInFirestore(user);
-          setCurrentUser(profile);
-          setPrivateInfoMap((prev) => ({ ...prev, [profile.uid]: privateInfo }));
-          setUsers((prev) => [profile, ...prev.filter((u) => u.uid !== profile.uid)]);
-          setAuthMode('firebase');
-          setAuthError(null);
-          const staffAccount = isStaffRole(profile.role);
-          const remote = await fetchUserScopedCollections(profile.uid, staffAccount);
-          if (staffAccount) {
-            setDocuments((prev) => [
-              ...remote.documents,
-              ...prev.filter((d) => !remote.documents.some((rd) => rd.id === d.id)),
-            ]);
-            setRequests((prev) => [
-              ...remote.requests,
-              ...prev.filter((r) => !remote.requests.some((rr) => rr.id === r.id)),
-            ]);
-            setFees((prev) => [
-              ...remote.fees,
-              ...prev.filter((f) => !remote.fees.some((rf) => rf.id === f.id)),
-            ]);
-            setComplaints((prev) => [
-              ...remote.complaints,
-              ...prev.filter((c) => !remote.complaints.some((rc) => rc.id === c.id)),
-            ]);
-          } else {
-            // Keep signed-in student workspace strictly isolated from demo student seed records
-            setAcademics([]);
-            setDocuments(remote.documents);
-            setRequests(remote.requests);
-            setFees(remote.fees);
-            setComplaints(remote.complaints);
-          }
-          setNotifications(remote.notifications);
+          await hydrateFirebaseUser(user);
         } catch (err) {
           setAuthError(err instanceof Error ? err.message : 'Failed to load profile from Firestore.');
         }
+      } else {
+        setNeedsEmailVerification(false);
       }
       setIsLoadingAuth(false);
     });
@@ -252,6 +335,7 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
 
   const enterSandboxAsRole = (role: UserRole) => {
     setUsers(SEED_USERS);
+    setMemberGrants([]);
     setDepartments(SEED_DEPARTMENTS);
     setAcademics(SEED_ACADEMICS);
     setDocuments(SEED_DOCUMENTS);
@@ -265,6 +349,7 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
     setPrivateInfoMap(SEED_PRIVATE_INFO);
     const chosen = findSeedUserByRole(role);
     setCurrentUser(chosen);
+    setNeedsEmailVerification(false);
     setAuthMode('sandbox');
     setAuthError(null);
     setActiveSection('overview');
@@ -288,11 +373,66 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const signInWithEmail = async (
+    email: string,
+    password: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    setAuthError(null);
+    try {
+      await signInWithEmailAndPassword(auth, normalizeMemberEmail(email), password);
+      return { ok: true };
+    } catch (err) {
+      const message = formatFirebaseAuthError(err);
+      setAuthError(message);
+      return { ok: false, error: message };
+    }
+  };
+
+  const sendPasswordReset = async (email: string): Promise<{ ok: boolean; message: string }> => {
+    const cleanEmail = normalizeMemberEmail(email);
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      return { ok: false, message: 'Enter your email address first to send a password reset link.' };
+    }
+    try {
+      await sendPasswordResetEmail(auth, cleanEmail);
+      return {
+        ok: true,
+        message: `Password reset email sent to ${cleanEmail}. Check your inbox and spam folder.`,
+      };
+    } catch (err) {
+      return { ok: false, message: formatFirebaseAuthError(err) };
+    }
+  };
+
+  const resendVerificationEmail = async (): Promise<{ ok: boolean; message: string }> => {
+    if (!auth.currentUser) {
+      return { ok: false, message: 'Sign in first to send a verification email.' };
+    }
+    try {
+      await sendEmailVerification(auth.currentUser);
+      return {
+        ok: true,
+        message: `Verification link sent to ${auth.currentUser.email}. Open the link in your inbox, then click Refresh Status.`,
+      };
+    } catch (err) {
+      return { ok: false, message: formatFirebaseAuthError(err) };
+    }
+  };
+
+  const refreshFirebaseAuthUser = async () => {
+    if (!auth.currentUser) return;
+    await auth.currentUser.reload();
+    const updatedUser = auth.currentUser;
+    setFirebaseUser(updatedUser);
+    await hydrateFirebaseUser(updatedUser);
+  };
+
   const logout = async () => {
     if (firebaseUser) {
       await signOut(auth);
     }
     setUsers(SEED_USERS);
+    setMemberGrants([]);
     setAcademics(SEED_ACADEMICS);
     setDocuments(SEED_DOCUMENTS);
     setRequests(SEED_REQUESTS);
@@ -300,6 +440,7 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
     setComplaints(SEED_COMPLAINTS);
     setNotifications(SEED_NOTIFICATIONS);
     setCurrentUser(SEED_USERS[0]);
+    setNeedsEmailVerification(false);
     setAuthMode('unauthenticated');
     setActiveSection('overview');
   };
@@ -308,7 +449,9 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
     return (
       privateInfoMap[currentUser.uid] || {
         uid: currentUser.uid,
-        email: `${currentUser.displayName.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@university.edu`,
+        email:
+          currentUser.email ||
+          `${currentUser.displayName.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@university.edu`,
         phone: '+91 98200 10020',
         dob: '1992-07-12',
         gender: 'Not specified',
@@ -323,7 +466,7 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
   const updateProfileContact = async (updates: Partial<UserPrivateInfo>) => {
     const next: UserPrivateInfo = { ...currentPrivateInfo, ...updates };
     setPrivateInfoMap((prev) => ({ ...prev, [currentUser.uid]: next }));
-    if (authMode === 'firebase') {
+    if (authMode === 'firebase' && !needsEmailVerification) {
       await updatePrivateProfileInFirestore(currentUser.uid, next);
     }
     appendAudit('Updated Personal Contact & Guardian Record', 'UserProfile', currentUser.enrollmentId);
@@ -384,7 +527,7 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
       updatedAt: now,
     };
     setDocuments((prev) => [newDoc, ...prev]);
-    if (authMode === 'firebase') {
+    if (authMode === 'firebase' && !needsEmailVerification) {
       await persistDocumentToFirestore(newDoc);
     }
     appendAudit('Uploaded Document to Digital Vault', 'VaultDocument', newDoc.fileName);
@@ -462,7 +605,7 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
     };
 
     setRequests((prev) => [newReq, ...prev]);
-    if (authMode === 'firebase') {
+    if (authMode === 'firebase' && !needsEmailVerification) {
       await persistServiceRequestToFirestore(newReq);
     }
     pushNotification(
@@ -489,7 +632,7 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
       new Date().toISOString()
     );
     setRequests((prev) => prev.map((r) => (r.id === requestId ? updated : r)));
-    if (authMode === 'firebase') {
+    if (authMode === 'firebase' && !needsEmailVerification) {
       await updateServiceRequestInFirestore(updated);
     }
     pushNotification(
@@ -554,7 +697,7 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
       updatedAt: now,
     };
     setComplaints((prev) => [newCmp, ...prev]);
-    if (authMode === 'firebase') {
+    if (authMode === 'firebase' && !needsEmailVerification) {
       await persistComplaintToFirestore(newCmp);
     }
     pushNotification(
@@ -654,9 +797,174 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
     appendAudit('Updated Approval Workflow', 'Workflow', wf?.serviceType || workflowId);
   };
 
-  const updateUserRoleAndStatus = (uid: string, role: UserRole, status: 'active' | 'inactive') => {
+  const updateUserRoleAndStatus = async (
+    uid: string,
+    role: UserRole,
+    status: 'active' | 'inactive'
+  ) => {
+    if (!canAssignRole(currentUser.role, role)) {
+      return;
+    }
     setUsers((prev) => prev.map((u) => (u.uid === uid ? { ...u, role, status } : u)));
+    if (authMode === 'firebase' && !needsEmailVerification) {
+      await persistUserRoleAndStatusInFirestore(uid, role, status);
+    }
     appendAudit(`Updated User Role (${role}) & Status (${status})`, 'User', uid);
+  };
+
+  const addMember = async (
+    input: AddMemberInput
+  ): Promise<{ ok: boolean; message: string }> => {
+    if (!canUserAddMembers(currentUser.role)) {
+      return { ok: false, message: 'Only a Super Admin can add new members and grant access.' };
+    }
+
+    const validation = validateNewMemberInput(input);
+    if (!validation.valid || !validation.normalizedEmail) {
+      return { ok: false, message: validation.error || 'Invalid member details.' };
+    }
+
+    const normalizedEmail = validation.normalizedEmail;
+    const enrollmentId =
+      input.enrollmentId.trim() ||
+      `${input.role === 'student' ? 'EDV' : 'MEM'}-${Date.now().toString().slice(-4)}`;
+    const course =
+      input.course.trim() ||
+      (input.role === 'student' ? 'B.Tech Computer Science' : 'Institutional Staff');
+    const semester = Math.max(1, Math.min(12, Math.round(input.semester || 1)));
+    const grantId = emailToGrantId(normalizedEmail);
+    const nowIso = new Date().toISOString();
+
+    if (authMode === 'firebase') {
+      if (needsEmailVerification) {
+        return {
+          ok: false,
+          message:
+            'Please verify your email address first (or sign in with Google) before writing member access grants to Firestore.',
+        };
+      }
+      try {
+        const res = await provisionMemberGrantInFirestore({
+          displayName: input.displayName,
+          email: normalizedEmail,
+          role: input.role,
+          department: input.department,
+          enrollmentId,
+          course,
+          semester,
+          grantedByUid: currentUser.uid,
+          grantedByEmail: currentUser.email || currentPrivateInfo.email,
+          initialPassword: input.initialPassword,
+        });
+
+        setMemberGrants((prev) => [
+          res.grant,
+          ...prev.filter((g) => g.id !== res.grant.id),
+        ]);
+        if (res.createdUser) {
+          setUsers((prev) => [
+            res.createdUser!,
+            ...prev.filter((u) => u.uid !== res.createdUser!.uid),
+          ]);
+        }
+        appendAudit(
+          `Granted ${input.role} access to ${normalizedEmail}`,
+          'MemberAccessGrant',
+          enrollmentId
+        );
+        return {
+          ok: true,
+          message:
+            res.authNotice ||
+            `Access granted to ${input.displayName} (${normalizedEmail}). They will receive ${input.role} access automatically on sign-in.`,
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          message: err instanceof Error ? err.message : 'Failed to save member grant to Firestore.',
+        };
+      }
+    }
+
+    // Demo sandbox mode
+    const demoUid = `mem-${Date.now().toString(36)}`;
+    const newUser: UserProfile = {
+      uid: demoUid,
+      displayName: input.displayName.trim(),
+      role: input.role,
+      department: input.department.trim(),
+      enrollmentId,
+      course,
+      semester,
+      admissionYear: 2026,
+      status: 'active',
+      email: normalizedEmail,
+    };
+    const newGrant: MemberAccessGrant = {
+      id: grantId,
+      email: normalizedEmail,
+      displayName: input.displayName.trim(),
+      role: input.role,
+      department: input.department.trim(),
+      enrollmentId,
+      course,
+      semester,
+      status: 'active',
+      grantedBy: currentUser.uid,
+      grantedByEmail: currentUser.email || currentPrivateInfo.email,
+      claimedUid: demoUid,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    setUsers((prev) => [
+      newUser,
+      ...prev.filter((u) => normalizeMemberEmail(u.email || '') !== normalizedEmail),
+    ]);
+    setMemberGrants((prev) => [newGrant, ...prev.filter((g) => g.id !== grantId)]);
+    appendAudit(
+      `Granted ${input.role} access to ${normalizedEmail}`,
+      'MemberAccessGrant',
+      enrollmentId
+    );
+    return {
+      ok: true,
+      message: `Demo mode: Added ${input.displayName.trim()} (${normalizedEmail}) with ${input.role} access for this browser session only.`,
+    };
+  };
+
+  const updateMemberGrant = async (
+    grantId: string,
+    role: UserRole,
+    status: 'active' | 'inactive'
+  ) => {
+    if (!canUserAddMembers(currentUser.role)) return;
+    const target = memberGrants.find((g) => g.id === grantId);
+    setMemberGrants((prev) =>
+      prev.map((g) => (g.id === grantId ? { ...g, role, status } : g))
+    );
+    if (target?.claimedUid) {
+      setUsers((prev) =>
+        prev.map((u) => (u.uid === target.claimedUid ? { ...u, role, status } : u))
+      );
+    }
+    if (authMode === 'firebase' && !needsEmailVerification) {
+      await updateMemberGrantInFirestore(grantId, role, status);
+      if (target?.claimedUid) {
+        await persistUserRoleAndStatusInFirestore(target.claimedUid, role, status);
+      }
+    }
+    appendAudit(`Updated Member Grant (${role}, ${status})`, 'MemberAccessGrant', target?.email || grantId);
+  };
+
+  const revokeMemberGrant = async (grantId: string) => {
+    if (!canUserAddMembers(currentUser.role)) return;
+    const target = memberGrants.find((g) => g.id === grantId);
+    setMemberGrants((prev) => prev.filter((g) => g.id !== grantId));
+    if (authMode === 'firebase' && !needsEmailVerification) {
+      await revokeMemberGrantInFirestore(grantId);
+    }
+    appendAudit('Revoked Member Access Grant', 'MemberAccessGrant', target?.email || grantId);
   };
 
   const addDepartment = (input: {
@@ -684,6 +992,7 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
       value={{
         authMode,
         authError,
+        needsEmailVerification,
         isLoadingAuth,
         firebaseUser,
         currentUser,
@@ -693,8 +1002,13 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
         enterSandboxAsRole,
         switchSandboxRole,
         signInWithGoogle,
+        signInWithEmail,
+        sendPasswordReset,
+        resendVerificationEmail,
+        refreshFirebaseAuthUser,
         logout,
         users,
+        memberGrants,
         departments,
         academics,
         documents,
@@ -720,6 +1034,9 @@ export function EduVaultProvider({ children }: { children: React.ReactNode }) {
         publishAnnouncement,
         updateWorkflow,
         updateUserRoleAndStatus,
+        addMember,
+        updateMemberGrant,
+        revokeMemberGrant,
         addDepartment,
       }}
     >

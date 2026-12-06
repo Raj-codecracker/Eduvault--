@@ -33,11 +33,22 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'rajshukla119100@gmail.com';
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'rajshukla119100@gmail.com';
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active'
+      );
     }
 
     function isAdmin() {
-      return isBootstrappedAdmin() || (
+      return isSuperAdmin() || (
         isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -48,11 +59,28 @@ service cloud.firestore {
       );
     }
 
+    function hasValidMemberGrant(grantId, targetRole, targetStatus) {
+      return isValidId(grantId)
+        && isVerifiedUser()
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/memberAccess/$(grantId))
+        && get(/databases/$(database)/documents/memberAccess/$(grantId)).data.email == request.auth.token.email.lower()
+        && get(/databases/$(database)/documents/memberAccess/$(grantId)).data.role == targetRole
+        && get(/databases/$(database)/documents/memberAccess/$(grantId)).data.status == targetStatus
+        && targetStatus == 'active';
+    }
+
     function isValidString(val, minLen, maxLen) {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
     // Entity Validation Helpers (Anti-Update-Gap)
+    function isValidRoleRegistry(data) {
+      return isValidId(data.uid)
+        && data.role in ['faculty', 'coordinator', 'hod', 'admin', 'super_admin']
+        && data.updatedAt is timestamp;
+    }
+
     function isValidUserProfile(data) {
       return isValidId(data.uid)
         && isValidString(data.displayName, 1, 120)
@@ -63,7 +91,25 @@ service cloud.firestore {
         && data.updatedAt is timestamp
         && (!('enrollmentId' in data) || isValidString(data.enrollmentId, 1, 40))
         && (!('course' in data) || isValidString(data.course, 1, 120))
-        && (!('semester' in data) || (data.semester is int && data.semester >= 1 && data.semester <= 12));
+        && (!('semester' in data) || (data.semester is int && data.semester >= 1 && data.semester <= 12))
+        && (!('grantId' in data) || isValidId(data.grantId));
+    }
+
+    function isValidMemberAccess(data) {
+      return isValidString(data.email, 3, 160)
+        && data.email == data.email.lower()
+        && isValidString(data.displayName, 1, 120)
+        && data.role in ['student', 'faculty', 'coordinator', 'hod', 'admin', 'super_admin']
+        && isValidString(data.department, 1, 120)
+        && isValidString(data.enrollmentId, 1, 40)
+        && data.status in ['active', 'inactive']
+        && isValidId(data.grantedBy)
+        && isValidString(data.grantedByEmail, 3, 160)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('course' in data) || isValidString(data.course, 1, 120))
+        && (!('semester' in data) || (data.semester is int && data.semester >= 1 && data.semester <= 12))
+        && (!('claimedUid' in data) || isValidId(data.claimedUid));
     }
 
     function isValidUserPrivate(data) {
@@ -210,17 +256,96 @@ service cloud.firestore {
       allow get: if true;
     }
 
+    // Super Admin Pre-Authorized Member Access Grants
+    match /memberAccess/{grantId} {
+      allow get: if isValidId(grantId) && (
+        isSuperAdmin()
+        || (
+          isVerifiedUser()
+          && resource != null
+          && request.auth.token.email is string
+          && existing().email == request.auth.token.email.lower()
+        )
+      );
+      allow list: if isSuperAdmin() || (
+        isVerifiedUser()
+        && request.auth.token.email is string
+        && existing().email == request.auth.token.email.lower()
+      );
+      allow create: if isValidId(grantId)
+        && isSuperAdmin()
+        && isValidMemberAccess(incoming())
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().keys().hasAll(['email', 'displayName', 'role', 'department', 'enrollmentId', 'status', 'grantedBy', 'grantedByEmail', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['email', 'displayName', 'role', 'department', 'enrollmentId', 'course', 'semester', 'status', 'grantedBy', 'grantedByEmail', 'claimedUid', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(grantId)
+        && isVerifiedUser()
+        && isValidMemberAccess(incoming())
+        && incoming().keys().hasOnly(['email', 'displayName', 'role', 'department', 'enrollmentId', 'course', 'semester', 'status', 'grantedBy', 'grantedByEmail', 'claimedUid', 'createdAt', 'updatedAt'])
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin()
+          || (
+            request.auth.token.email is string
+            && existing().email == request.auth.token.email.lower()
+            && incoming().claimedUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['claimedUid', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(grantId) && isSuperAdmin();
+    }
+
     // Admin & Staff registry docs
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
       allow list: if isAdmin();
-      allow create, update, delete: if isValidId(adminId) && isAdmin();
+      allow create, update: if isValidId(adminId)
+        && isVerifiedUser()
+        && isValidRoleRegistry(incoming())
+        && incoming().uid == adminId
+        && incoming().updatedAt == request.time
+        && incoming().keys().hasAll(['uid', 'role', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'role', 'updatedAt'])
+        && (
+          isSuperAdmin()
+          || (isAdmin() && incoming().role == 'admin')
+          || (
+            isOwner(adminId)
+            && exists(/databases/$(database)/documents/users/$(adminId))
+            && get(/databases/$(database)/documents/users/$(adminId)).data.role in ['admin', 'super_admin']
+            && get(/databases/$(database)/documents/users/$(adminId)).data.status == 'active'
+            && incoming().role == get(/databases/$(database)/documents/users/$(adminId)).data.role
+          )
+        );
+      allow delete: if isValidId(adminId) && isSuperAdmin();
     }
 
     match /staff/{staffId} {
       allow get: if isValidId(staffId) && (isOwner(staffId) || isAdmin());
       allow list: if isAdmin();
-      allow create, update, delete: if isValidId(staffId) && isAdmin();
+      allow create, update: if isValidId(staffId)
+        && isVerifiedUser()
+        && isValidRoleRegistry(incoming())
+        && incoming().uid == staffId
+        && incoming().updatedAt == request.time
+        && incoming().keys().hasAll(['uid', 'role', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'role', 'updatedAt'])
+        && (
+          isSuperAdmin()
+          || (isAdmin() && incoming().role != 'super_admin')
+          || (
+            isOwner(staffId)
+            && exists(/databases/$(database)/documents/users/$(staffId))
+            && get(/databases/$(database)/documents/users/$(staffId)).data.role in ['faculty', 'coordinator', 'hod', 'admin', 'super_admin']
+            && get(/databases/$(database)/documents/users/$(staffId)).data.status == 'active'
+            && incoming().role == get(/databases/$(database)/documents/users/$(staffId)).data.role
+          )
+        );
+      allow delete: if isValidId(staffId) && isAdmin();
     }
 
     // Departments
@@ -239,22 +364,37 @@ service cloud.firestore {
         && isVerifiedUser()
         && isValidUserProfile(incoming())
         && incoming().keys().hasAll(['uid', 'displayName', 'role', 'department', 'status', 'createdAt', 'updatedAt'])
-        && incoming().keys().hasOnly(['uid', 'displayName', 'role', 'department', 'enrollmentId', 'course', 'semester', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'role', 'department', 'enrollmentId', 'course', 'semester', 'grantId', 'status', 'createdAt', 'updatedAt'])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (
           (isOwner(userId) && incoming().uid == request.auth.uid && incoming().role == 'student' && incoming().status == 'active')
-          || isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().uid == request.auth.uid
+            && ('grantId' in incoming())
+            && hasValidMemberGrant(incoming().grantId, incoming().role, incoming().status)
+          )
+          || isSuperAdmin()
+          || (isAdmin() && incoming().role != 'super_admin')
         );
 
       allow update: if isValidId(userId)
         && isVerifiedUser()
         && isValidUserProfile(incoming())
+        && incoming().keys().hasOnly(['uid', 'displayName', 'role', 'department', 'enrollmentId', 'course', 'semester', 'grantId', 'status', 'createdAt', 'updatedAt'])
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin()
+          isSuperAdmin()
+          || (isAdmin() && incoming().role != 'super_admin' && existing().role != 'super_admin')
+          || (
+            isOwner(userId)
+            && ('grantId' in incoming())
+            && hasValidMemberGrant(incoming().grantId, incoming().role, incoming().status)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'department', 'enrollmentId', 'course', 'semester', 'status', 'grantId', 'updatedAt'])
+          )
           || (
             isOwner(userId)
             && incoming().role == existing().role
@@ -263,7 +403,7 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isValidId(userId) && isAdmin();
+      allow delete: if isValidId(userId) && isSuperAdmin();
 
       match /private/{docId} {
         allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());

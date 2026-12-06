@@ -123,6 +123,77 @@ export function canUserConfigureWorkflows(role: UserRole): boolean {
   return role === 'admin' || role === 'super_admin';
 }
 
+export function canUserAddMembers(role: UserRole): boolean {
+  return role === 'super_admin';
+}
+
+export function canAssignRole(actorRole: UserRole, targetRole: UserRole): boolean {
+  if (actorRole === 'super_admin') return true;
+  if (actorRole === 'admin') return targetRole !== 'super_admin';
+  return false;
+}
+
+export const BOOTSTRAPPED_SUPER_ADMIN_EMAIL = 'rajshukla119100@gmail.com';
+
+export function normalizeMemberEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+export function isBootstrappedSuperAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  return normalizeMemberEmail(email) === BOOTSTRAPPED_SUPER_ADMIN_EMAIL;
+}
+
+export function emailToGrantId(email: string): string {
+  const normalized = normalizeMemberEmail(email);
+  // Deterministic dual-32-bit FNV-1a hex digest so any valid email produces a safe Firestore ID
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < normalized.length; i++) {
+    const ch = normalized.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const part1 = (h1 >>> 0).toString(16).padStart(8, '0');
+  const part2 = (h2 >>> 0).toString(16).padStart(8, '0');
+  return `grant_${part1}_${part2}`;
+}
+
+export interface NewMemberValidationInput {
+  displayName: string;
+  email: string;
+  role: UserRole;
+  department: string;
+  enrollmentId?: string;
+  initialPassword?: string;
+}
+
+export function validateNewMemberInput(
+  input: NewMemberValidationInput
+): { valid: boolean; error?: string; normalizedEmail?: string } {
+  const name = input.displayName.trim();
+  if (name.length < 2 || name.length > 120) {
+    return { valid: false, error: 'Full name must be between 2 and 120 characters.' };
+  }
+  const normalizedEmail = normalizeMemberEmail(input.email);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 160) {
+    return { valid: false, error: 'Please enter a valid institutional email address.' };
+  }
+  if (!Object.prototype.hasOwnProperty.call(ROLE_LABELS, input.role)) {
+    return { valid: false, error: 'Please select a valid institutional role.' };
+  }
+  const dept = input.department.trim();
+  if (dept.length < 2 || dept.length > 120) {
+    return { valid: false, error: 'Department is required.' };
+  }
+  if (input.initialPassword && input.initialPassword.length > 0 && input.initialPassword.length < 6) {
+    return { valid: false, error: 'Initial password must be at least 6 characters.' };
+  }
+  return { valid: true, normalizedEmail };
+}
+
 export function isTerminalRequestStatus(status: RequestStatus): boolean {
   return ['Completed', 'Approved', 'Rejected', 'Cancelled'].includes(status);
 }
