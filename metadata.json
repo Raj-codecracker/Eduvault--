@@ -1,0 +1,6 @@
+{
+  "name": "EduVault",
+  "description": "Centralised student academic records, digital document vault, automated service request workflows, and institutional administration platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,283 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public/institutional profile for an EduVault user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["student", "faculty", "coordinator", "hod", "admin", "super_admin"] },
+        "department": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "enrollmentId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "course": { "type": "string", "maxLength": 120 },
+        "semester": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "department", "status", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "PII fields strictly isolated per user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "dob": { "type": "string", "maxLength": 20 },
+        "gender": { "type": "string", "maxLength": 30 },
+        "permanentAddress": { "type": "string", "maxLength": 300 },
+        "currentAddress": { "type": "string", "maxLength": 300 },
+        "guardianName": { "type": "string", "maxLength": 120 },
+        "guardianContact": { "type": "string", "maxLength": 30 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "AcademicRecord": {
+      "title": "AcademicRecord",
+      "description": "Student subject attendance and examination marks.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectCode": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "subjectName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "semester": { "type": "integer" },
+        "credits": { "type": "integer" },
+        "attendedClasses": { "type": "integer" },
+        "totalClasses": { "type": "integer" },
+        "internalMarks": { "type": "number" },
+        "externalMarks": { "type": "number" },
+        "grade": { "type": "string", "maxLength": 6 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "subjectCode", "subjectName", "semester", "credits", "attendedClasses", "totalClasses", "internalMarks", "externalMarks", "grade", "updatedAt"]
+    },
+    "VaultDocument": {
+      "title": "VaultDocument",
+      "description": "Digital Document Vault record metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "enrollmentId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["Identity", "Marksheet", "Certificate", "Fee Receipt", "Admission", "Internship", "Other"] },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "fileSizeLabel": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "mimeType": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["Pending Verification", "Verified", "Rejected", "Expired"] },
+        "verifiedBy": { "type": "string", "maxLength": 120 },
+        "rejectionReason": { "type": "string", "maxLength": 300 },
+        "aiSummary": { "type": "string", "maxLength": 400 },
+        "uploadedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "studentName", "enrollmentId", "title", "category", "fileName", "fileSizeLabel", "mimeType", "status", "uploadedAt", "updatedAt"]
+    },
+    "ServiceRequest": {
+      "title": "ServiceRequest",
+      "description": "Institutional service request tracked by the workflow engine.",
+      "type": "object",
+      "properties": {
+        "requestCode": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "enrollmentId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "serviceType": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "purpose": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "academicYear": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["Submitted", "Under Review", "Assigned", "Pending Student Information", "Approved", "Rejected", "Completed", "Cancelled"] },
+        "currentStageIndex": { "type": "integer" },
+        "assignedRole": { "type": "string", "maxLength": 60 },
+        "rejectionReason": { "type": "string", "maxLength": 300 },
+        "certificateIssued": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestCode", "ownerId", "studentName", "enrollmentId", "department", "serviceType", "purpose", "academicYear", "status", "currentStageIndex", "assignedRole", "certificateIssued", "createdAt", "updatedAt"]
+    },
+    "RequestHistoryEntry": {
+      "title": "RequestHistoryEntry",
+      "description": "Immutable history entry for a service request.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "actorRole": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "note": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "action", "actorName", "actorRole", "status", "createdAt"]
+    },
+    "WorkflowDefinition": {
+      "title": "WorkflowDefinition",
+      "description": "Configurable multi-stage approval workflow for a service type.",
+      "type": "object",
+      "properties": {
+        "serviceType": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "slaDays": { "type": "integer" },
+        "stages": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceType", "department", "slaDays", "stages", "updatedAt"]
+    },
+    "FeeRecord": {
+      "title": "FeeRecord",
+      "description": "Student semester fee obligation and receipt status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "enrollmentId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "feeType": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "semester": { "type": "integer" },
+        "amount": { "type": "number" },
+        "dueDate": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["Paid", "Pending", "Overdue"] },
+        "receiptNumber": { "type": "string", "maxLength": 40 },
+        "paidAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "enrollmentId", "feeType", "semester", "amount", "dueDate", "status", "updatedAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Student grievance and institutional resolution ticket.",
+      "type": "object",
+      "properties": {
+        "complaintCode": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Academic Issues", "Faculty-related Issues", "Infrastructure Issues", "Examination Issues", "Fee-related Issues", "Technical Issues", "Other Issues"] },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High", "Urgent"] },
+        "department": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["Open", "Investigating", "Escalated", "Resolved", "Closed"] },
+        "resolutionNote": { "type": "string", "maxLength": 500 },
+        "escalated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["complaintCode", "ownerId", "studentName", "category", "priority", "department", "subject", "description", "status", "escalated", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "User notification record.",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "category": { "type": "string", "enum": ["request", "document", "academic", "fee", "announcement", "complaint"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientId", "title", "message", "category", "read", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Institutional notice published by staff or administrators.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "body": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "authorRole": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "department", "authorName", "authorRole", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable institutional activity log.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "actorRole": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "targetType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorName", "actorRole", "action", "targetType", "targetId", "createdAt"]
+    },
+    "Department": {
+      "title": "Department",
+      "description": "Academic department directory item.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "hodName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "coordinatorName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "studentCount": { "type": "integer" },
+        "facultyCount": { "type": "integer" }
+      },
+      "required": ["name", "code", "hodName", "coordinatorName", "studentCount", "facultyCount"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Core non-PII user profiles."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Strictly isolated PII per user."
+    },
+    "/departments/{deptId}": {
+      "schema": { "$ref": "#/entities/Department" },
+      "description": "Institutional departments."
+    },
+    "/academics/{recordId}": {
+      "schema": { "$ref": "#/entities/AcademicRecord" },
+      "description": "Student subject attendance and grades."
+    },
+    "/documents/{docId}": {
+      "schema": { "$ref": "#/entities/VaultDocument" },
+      "description": "Student digital document vault metadata."
+    },
+    "/serviceRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ServiceRequest" },
+      "description": "Automated institutional service requests."
+    },
+    "/serviceRequests/{requestId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/RequestHistoryEntry" },
+      "description": "Workflow state history for each service request."
+    },
+    "/workflows/{workflowId}": {
+      "schema": { "$ref": "#/entities/WorkflowDefinition" },
+      "description": "Configurable multi-stage approval workflows."
+    },
+    "/fees/{feeId}": {
+      "schema": { "$ref": "#/entities/FeeRecord" },
+      "description": "Student tuition, exam, and library fee records."
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Grievance and complaint tickets."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Per-user event notifications."
+    },
+    "/announcements/{annId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Institutional notices and announcements."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "System audit logs."
+    }
+  }
+}

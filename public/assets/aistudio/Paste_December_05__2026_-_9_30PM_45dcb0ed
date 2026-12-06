@@ -1,0 +1,1702 @@
+# EduVault – Complete Project Blueprint (From Zero to Final Product)
+
+If you want to rebuild **EduVault from scratch using an AI coding tool**, you need to explain more than just its design. You need to explain its purpose, modules, users, workflows, database, frontend, backend, AI functionality, security, and how everything connects.
+
+I'll structure this as a complete Software Requirements Specification (SRS) + Product Blueprint + AI Development Prompt.
+
+The goal is that you can give this document to an AI developer and say:
+
+**"Build EduVault from zero according to these specifications."**
+
+---
+
+# 1. What is EduVault?
+
+## Project Name
+**EduVault – Centralised Student Digital Platform**
+
+## Project Definition
+
+EduVault is a centralised digital platform designed to manage all student-related information, academic records, institutional services, documents, requests, communication, and administrative activities in one unified system.
+
+Instead of students visiting multiple departments, websites, portals, or offices to access their academic information and request services, EduVault provides a single platform.
+
+It connects:
+- Students
+- Faculty members
+- Department coordinators
+- Administrative staff
+- HODs
+- College management
+- System administrators
+
+### The main objective
+
+To create one centralised ecosystem where every student can manage their academic and institutional activities digitally.
+
+### Example
+
+Imagine a student wants:
+1. Their semester marksheet.
+2. A bonafide certificate.
+3. Attendance information.
+4. A fee receipt.
+5. A leave application.
+6. An academic document.
+
+In a traditional system, they might have to visit different departments or portals.
+
+In EduVault, they can access these services through one dashboard.
+
+---
+
+# 2. Problems EduVault Solves
+
+Before building the platform, AI needs to understand the problems it is solving.
+
+| Traditional System Problem | EduVault Solution |
+|---|---|
+| Multiple portals | One centralised platform |
+| Physical document management | Digital document storage |
+| Manual application process | Automated workflows |
+| Repeated office visits | Online service requests |
+| Delayed approvals | Automated approval routing |
+| No application tracking | Real-time request tracking |
+| Scattered academic information | Centralised student profile |
+| Manual notifications | Automated notifications |
+| Difficult administration | Centralised admin dashboard |
+| Lack of transparency | Complete request history |
+
+### Core concept
+
+**One Student + One Digital Identity + One Centralised Platform.**
+
+---
+
+# 3. Complete User Roles
+
+EduVault should have role-based access.
+
+There should be six major user types.
+
+## A. Student
+
+The student is the primary user.
+
+Student capabilities:
+
+- Register and log in.
+- View personal profile.
+- View academic information.
+- View attendance.
+- View examination results.
+- Access uploaded documents.
+- Download certificates.
+- Apply for certificates.
+- Submit complaints.
+- Submit leave applications.
+- Track applications.
+- View fee information.
+- Receive notifications.
+- Update permitted profile information.
+
+## B. Faculty
+
+Faculty members manage academic information.
+
+Capabilities:
+
+- View assigned students.
+- Update attendance.
+- Upload marks.
+- Upload academic materials.
+- Verify student requests.
+- Approve or reject assigned applications.
+- Communicate with students.
+- View academic reports.
+
+## C. Department Coordinator
+
+The department coordinator manages departmental activities.
+
+Capabilities:
+
+- View department students.
+- Manage departmental requests.
+- Verify applications.
+- Assign requests to faculty.
+- Monitor pending applications.
+- Generate department reports.
+- Escalate delayed requests.
+
+## D. HOD (Head of Department)
+
+The HOD supervises department-level operations.
+
+Capabilities:
+
+- View department dashboard.
+- Approve departmental requests.
+- Monitor faculty activities.
+- Review student applications.
+- Monitor departmental statistics.
+- Generate reports.
+- Escalate administrative issues.
+
+## E. Administrator
+
+The administrator manages institutional operations.
+
+Capabilities:
+
+- Manage student accounts.
+- Manage faculty accounts.
+- Manage departments.
+- Manage courses.
+- Manage certificates.
+- Manage institutional records.
+- Configure workflows.
+- Monitor requests.
+- Manage notifications.
+- Generate institutional reports.
+
+## F. Super Admin
+
+The Super Admin controls the entire platform.
+
+Capabilities:
+
+- Create institutions.
+- Manage administrators.
+- Configure system permissions.
+- Manage platform settings.
+- Monitor system activity.
+- Manage security.
+- Access system-wide analytics.
+- Manage integrations.
+
+---
+
+# 4. Complete EduVault Module Structure
+
+This is the most important part of the project.
+
+I recommend dividing EduVault into 12 major modules.
+
+## Module 1: Authentication and User Management
+
+This module handles user access.
+
+Features:
+
+1. Student registration.
+2. Faculty registration.
+3. Secure login.
+4. Forgot password.
+5. Password reset.
+6. Email verification.
+7. Role-based authentication.
+8. Session management.
+9. Logout.
+10. Account activation/deactivation.
+
+### Login workflow
+
+Student enters credentials.
+
+↓ 
+
+System validates credentials.
+
+↓
+
+System checks the user's role.
+
+↓
+
+System redirects to the appropriate dashboard.
+
+For example:
+
+- Student → Student Dashboard
+- Faculty → Faculty Dashboard
+- HOD → HOD Dashboard
+- Admin → Admin Dashboard
+
+Important: Users must not be able to access another role's dashboard simply by changing a URL.
+
+---
+
+## Module 2: Student Digital Profile
+
+Every student should have a centralised digital profile.
+
+### Student profile fields
+
+| Category | Information |
+|---|---|
+| Basic Details | Name, DOB, Gender |
+| Identity | Student ID, Enrollment Number |
+| Contact | Email, Mobile Number |
+| Academic | Course, Branch, Semester |
+| Institution | College, Department |
+| Admission | Admission Year, Admission Date |
+| Address | Permanent and Current Address |
+| Guardian | Guardian Name, Contact |
+| Account | Account Status, Registration Date |
+
+### Student profile features
+
+- View profile.
+- Edit permitted details.
+- Upload profile picture.
+- Upload identity documents.
+- View academic history.
+- View document verification status.
+
+The student ID should be unique.
+
+---
+
+## Module 3: Academic Management
+
+This module manages student academic information.
+
+### Features
+
+1. Course management.
+2. Department management.
+3. Semester management.
+4. Subject management.
+5. Attendance management.
+6. Internal marks.
+7. External examination results.
+8. Grade management.
+9. Academic history.
+10. Academic performance reports.
+
+### Example student academic dashboard
+
+| Subject | Attendance | Internal Marks |
+|---|---:|---:|
+| Mathematics | 85% | 82 |
+| Computer Science | 92% | 88 |
+| Database Management | 78% | 75 |
+| Operating Systems | 90% | 91 |
+
+The system should calculate attendance percentages automatically from recorded attendance sessions.
+
+---
+
+## Module 4: Digital Document Vault
+
+This is one of the most important EduVault features.
+
+The purpose is to store student documents digitally in a structured manner.
+
+### Supported documents
+
+- Aadhaar or other permitted identity documents.
+- Student ID card.
+- Previous semester marksheets.
+- Current semester marksheets.
+- Transfer certificate.
+- Migration certificate.
+- Bonafide certificate.
+- Character certificate.
+- Fee receipts.
+- Admission documents.
+- Internship certificates.
+- Other academic documents.
+
+### Document management features
+
+- Upload documents.
+- Download documents.
+- Preview documents.
+- Categorise documents.
+- Search documents.
+- Verify documents.
+- Reject invalid documents.
+- Track verification status.
+- Maintain upload history.
+
+### Document status
+
+Every document should have one of these statuses:
+
+- Pending Verification
+- Verified
+- Rejected
+- Expired (where applicable)
+
+### Important technical requirement
+
+Documents should not be stored directly in the database.
+
+Instead:
+
+- Store files in secure object storage.
+- Store document metadata in the database.
+- Save the file's storage reference in the database.
+- Use access-controlled downloads.
+
+---
+
+# 5. Module 5: Service Request Management (Most Important)
+
+This is where EduVault becomes more than an ordinary student portal.
+
+It should work similarly to a workflow management platform such as ServiceNow.
+
+Students can request institutional services, and the system automatically routes those requests to the correct department.
+
+### Available services
+
+1. Bonafide Certificate Request.
+2. Character Certificate Request.
+3. Fee Receipt Request.
+4. Leave Application.
+5. Transcript Request.
+6. Document Verification Request.
+7. ID Card Replacement.
+8. Scholarship Assistance.
+9. Examination-related Request.
+10. General Complaint.
+
+### Example: Bonafide Certificate Workflow
+
+Imagine a student needs a bonafide certificate.
+
+**Step 1: Student submits request**
+
+The student opens the service request section.
+
+Selects Bonafide Certificate.
+
+Enters:
+- Purpose.
+- Academic year.
+- Required details.
+- Supporting documents.
+
+Clicks Submit.
+
+**Step 2: System generates request ID**
+
+Example:
+
+`EDV-2026-000124`
+
+**Step 3: Automatic department assignment**
+
+The system identifies the responsible department.
+
+**Step 4: Verification**
+
+The responsible staff member checks the request.
+
+**Step 5: Approval**
+
+The authorised person approves or rejects the request.
+
+**Step 6: Certificate generation**
+
+After approval, the system generates or uploads the certificate.
+
+**Step 7: Student notification**
+
+The student receives a notification.
+
+**Step 8: Download**
+
+The student downloads the certificate from their dashboard.
+
+### Request status lifecycle
+
+
+
+The statuses should be:
+
+1. Submitted
+2. Under Review
+3. Assigned
+4. Pending Student Information
+5. Approved
+6. Rejected
+7. Completed
+8. Cancelled
+
+Every status change must be recorded.
+
+### Workflow engine
+
+This is an important technical component.
+
+Rather than hardcoding every request process, create a configurable workflow engine.
+
+For example:
+
+Bonafide Certificate:
+
+Student → Department Staff → HOD → Certificate Generation.
+
+Leave Application:
+
+Student → Faculty → HOD → Final Decision.
+
+Fee-related Request:
+
+Student → Accounts Department → Accounts Approval.
+
+The administrator should be able to configure approval steps.
+
+---
+
+# 6. Module 6: Fee and Financial Management
+
+This module provides financial information to students.
+
+Features:
+
+- Semester fee details.
+- Tuition fee details.
+- Examination fees.
+- Payment history.
+- Pending dues.
+- Fee receipts.
+- Payment status.
+- Scholarship information.
+
+### Example
+
+| Fee Type | Amount | Status |
+|---|---:|---|
+| Tuition Fee | ₹45,000 | Paid |
+| Examination Fee | ₹2,000 | Paid |
+| Library Fee | ₹1,000 | Pending |
+
+If online payments are implemented, integrate a payment gateway.
+
+Do not store card numbers or sensitive payment credentials in EduVault.
+
+---
+
+# 7. Module 7: Communication and Notifications
+
+Students and staff should communicate through the platform.
+
+### Notification types
+
+- Application submitted.
+- Application approved.
+- Application rejected.
+- Document verified.
+- Attendance updated.
+- Result published.
+- Fee reminder.
+- Important announcement.
+- New academic notice.
+
+### Notification channels
+
+- In-app notifications.
+- Email notifications.
+- SMS notifications (optional).
+
+Example:
+
+"Your Bonafide Certificate Request EDV-2026-000124 has been approved."
+
+The system should maintain a notification history.
+
+---
+
+# 8. Module 8: Complaint and Grievance Management
+
+Students should be able to report problems.
+
+### Complaint categories
+
+- Academic Issues.
+- Faculty-related Issues.
+- Infrastructure Issues.
+- Examination Issues.
+- Fee-related Issues.
+- Technical Issues.
+- Other Issues.
+
+### Workflow
+
+Student submits complaint.
+
+↓
+
+System generates complaint ID.
+
+↓
+
+Complaint is assigned to the relevant department.
+
+↓
+
+Department investigates.
+
+↓
+
+Department provides resolution.
+
+↓
+
+Student receives notification.
+
+↓
+
+Complaint is closed.
+
+Features:
+
+- Complaint tracking.
+- Priority levels.
+- Department assignment.
+- Comments and responses.
+- Resolution history.
+- Escalation mechanism.
+- Feedback after resolution.
+
+---
+
+# 9. Module 9: Dashboard and Analytics
+
+Every role should have a different dashboard.
+
+### Student Dashboard
+
+Display:
+
+- Student profile.
+- Attendance percentage.
+- Current semester.
+- Recent results.
+- Pending applications.
+- Recent notifications.
+- Uploaded documents.
+- Fee status.
+
+### Faculty Dashboard
+
+Display:
+
+- Assigned students.
+- Pending approvals.
+- Attendance overview.
+- Upcoming activities.
+- Recent requests.
+
+### HOD Dashboard
+
+Display:
+
+- Total department students.
+- Faculty members.
+- Pending approvals.
+- Resolved requests.
+- Department attendance statistics.
+- Complaint statistics.
+
+### Admin Dashboard
+
+Display:
+
+- Total students.
+- Total faculty.
+- Total departments.
+- Total service requests.
+- Pending requests.
+- Completed requests.
+- Document verification statistics.
+- Platform activity.
+
+Use charts, graphs, and summary cards.
+
+---
+
+# 10. Module 10: Search and Centralised Information
+
+EduVault should provide a central search system.
+
+Users should be able to search for:
+
+- Documents.
+- Academic records.
+- Service requests.
+- Student profiles (according to permissions).
+- Announcements.
+- Complaints.
+
+Example:
+
+A student searches:
+
+"Bonafide Certificate"
+
+The system displays:
+
+- Previous bonafide certificates.
+- Current bonafide requests.
+- Related application history.
+
+Search results must respect user permissions.
+
+---
+
+# 11. Module 11: AI Integration
+
+AI can make EduVault more intelligent.
+
+However, AI should support the platform, not replace its core business logic.
+
+I recommend introducing these features gradually.
+
+### AI Feature 1: EduVault AI Assistant
+
+A chatbot inside the platform.
+
+Students can ask:
+
+- How can I apply for a bonafide certificate?
+- What is my application status?
+- How do I download my marksheet?
+- Where can I find my fee receipt?
+- What documents are required for admission?
+
+The assistant retrieves relevant information from EduVault.
+
+### AI Feature 2: Smart Document Classification
+
+When students upload documents, AI can:
+
+- Identify document type.
+- Extract text using OCR.
+- Identify missing fields.
+- Suggest the document category.
+- Flag potentially incomplete uploads.
+
+Important: AI should not independently declare sensitive identity documents authentic.
+
+### AI Feature 3: AI Application Assistant
+
+Students can describe what they need.
+
+Example:
+
+"I need a certificate for an internship."
+
+AI identifies that the student might need a bonafide certificate or another institution-approved document.
+
+It explains the available options and directs the student to the correct application.
+
+### AI Feature 4: Smart Search
+
+Instead of searching exact words, students can search naturally.
+
+Example:
+
+"Show me my second semester marks."
+
+AI understands the request and retrieves the relevant academic record after checking permissions.
+
+### AI Feature 5: Administrative Insights
+
+AI can analyse:
+
+- Pending applications.
+- Average resolution time.
+- Department workload.
+- Frequently reported complaints.
+- Common document errors.
+
+### AI Feature 6: AI Notification Assistant
+
+AI can generate clear notification messages based on system events.
+
+For example:
+
+"Your application has been pending with the Accounts Department for three days."
+
+AI must not change official request statuses or approve applications.
+
+---
+
+# 12. Complete Technical Architecture
+
+Now we come to the actual development structure.
+
+I recommend using a modular architecture.
+
+
+
+## A. Frontend
+
+The frontend is what users see.
+
+Recommended technologies:
+
+| Technology | Purpose |
+|---|---|
+| React.js | Frontend framework |
+| TypeScript | Type safety |
+| Tailwind CSS | Styling |
+| shadcn/ui | UI components |
+| React Router | Page navigation |
+| Recharts | Dashboard charts |
+| Axios | API communication |
+
+The frontend should be responsive and work on:
+
+- Desktop.
+- Laptop.
+- Tablet.
+- Mobile.
+
+## B. Backend
+
+The backend handles business logic.
+
+Recommended technologies:
+
+| Technology | Purpose |
+|---|---|
+| Node.js | Runtime |
+| Express.js | Backend framework |
+| TypeScript | Type safety |
+| REST APIs | Frontend-backend communication |
+| JWT or secure sessions | Authentication |
+| Zod | Input validation |
+
+## C. Database
+
+Recommended:
+
+**PostgreSQL**
+
+Why?
+
+- Structured data.
+- Relational database.
+- Strong consistency.
+- Role-based access support.
+- Good reporting capabilities.
+- Suitable for complex institutional data.
+
+## D. File Storage
+
+Use:
+
+- AWS S3.
+- Cloudinary (where appropriate).
+- Supabase Storage.
+
+For confidential student documents, private object storage with controlled access is preferable.
+
+## E. AI Services
+
+Possible integrations:
+
+- OpenAI API for conversational AI.
+- OCR service for document text extraction.
+- Embedding models for semantic search.
+- Vector database for document retrieval.
+
+AI should communicate with the backend through controlled APIs.
+
+---
+
+# 13. Complete Database Structure
+
+This is the foundation of EduVault.
+
+You should design the database before developing all the modules.
+
+Here is a proposed database structure.
+
+| Table | Purpose |
+|---|---|
+| users | All user accounts |
+| roles | Available user roles |
+| permissions | Access permissions |
+| students | Student information |
+| faculty | Faculty information |
+| departments | Department details |
+| institutions | College information |
+| courses | Course details |
+| semesters | Semester information |
+| subjects | Subject details |
+| enrollments | Student course enrollment |
+| attendance | Attendance records |
+| examinations | Examination details |
+| results | Student results |
+| documents | Document metadata |
+| document_categories | Document categories |
+| service_types | Available services |
+| service_requests | Student applications |
+| workflow_definitions | Workflow configurations |
+| workflow_steps | Approval stages |
+| request_history | Request status history |
+| complaints | Student complaints |
+| complaint_comments | Complaint discussions |
+| fees | Fee information |
+| payments | Payment transactions |
+| notifications | Notifications |
+| announcements | Institutional notices |
+| audit_logs | System activity history |
+| ai_conversations | AI chat history |
+
+### Important relationships
+
+- One institution has multiple departments.
+- One department has multiple students.
+- One student has multiple documents.
+- One student has multiple service requests.
+- One service request has multiple workflow steps.
+- One service request has multiple history records.
+- One student has multiple attendance records.
+- One student has multiple results.
+
+### Example relationship
+
+```text
+INSTITUTION
+    |
+    |---- DEPARTMENTS
+                |
+                |---- STUDENTS
+                |       |
+                |       |---- DOCUMENTS
+                |       |
+                |       |---- ATTENDANCE
+                |       |
+                |       |---- RESULTS
+                |       |
+                |       |---- SERVICE REQUESTS
+                |                   |
+                |                   |---- WORKFLOW
+                |                   |
+                |                   |---- REQUEST HISTORY
+                |
+                |---- FACULTY
+```
+
+Every table should have appropriate primary keys, foreign keys, timestamps, and constraints.
+
+---
+
+# 14. Complete Frontend Page Structure
+
+This is how the actual application should be organised.
+
+## Public Pages
+
+```text
+/
+├── Landing Page
+├── About EduVault
+├── Features
+├── Contact
+├── Login
+├── Register
+├── Forgot Password
+└── Privacy Policy
+```
+
+## Student Dashboard
+
+```text
+/student
+│
+├── Dashboard
+│
+├── My Profile
+│
+├── Academics
+│   ├── Attendance
+│   ├── Results
+│   ├── Subjects
+│   └── Semester History
+│
+├── My Documents
+│   ├── All Documents
+│   ├── Upload Documents
+│   └── Verification Status
+│
+├── Services
+│   ├── Available Services
+│   ├── Apply for Service
+│   ├── My Applications
+│   └── Application Details
+│
+├── Fees
+│   ├── Fee Details
+│   ├── Payment History
+│   └── Receipts
+│
+├── Complaints
+│   ├── Submit Complaint
+│   ├── My Complaints
+│   └── Complaint Details
+│
+├── Notifications
+│
+├── EduVault AI Assistant
+│
+└── Settings
+```
+
+## Faculty Dashboard
+
+```text
+/faculty
+│
+├── Dashboard
+├── My Students
+├── Attendance Management
+├── Marks Management
+├── Service Approvals
+├── Announcements
+├── Notifications
+└── Profile
+```
+
+## HOD Dashboard
+
+```text
+/hod
+│
+├── Dashboard
+├── Department Students
+├── Faculty Management
+├── Request Approvals
+├── Complaint Management
+├── Department Analytics
+├── Reports
+└── Settings
+```
+
+## Admin Dashboard
+
+```text
+/admin
+│
+├── Dashboard
+├── Student Management
+├── Faculty Management
+├── Department Management
+├── Course Management
+├── Semester Management
+├── Document Management
+├── Service Management
+├── Workflow Builder
+├── Complaint Management
+├── Fee Management
+├── Notification Management
+├── Reports
+├── AI Configuration
+├── Audit Logs
+└── System Settings
+```
+
+---
+
+# 15. UI/UX Design Guidelines
+
+EduVault should look like a professional enterprise-level platform, not a basic college project.
+
+I recommend the following design direction.
+
+### Design Theme
+
+- Primary colour: Deep Navy Blue.
+- Secondary colour: White.
+- Accent colour: Teal or Cyan.
+- Background: Light Grey.
+- Cards: White with subtle shadows.
+- Typography: Inter or similar modern sans-serif.
+
+### Design characteristics
+
+1. Modern dashboard.
+2. Sidebar navigation.
+3. Top navigation bar.
+4. Responsive layout.
+5. Clean data tables.
+6. Search functionality.
+7. Status badges.
+8. Interactive charts.
+9. Notification panel.
+10. Consistent buttons and forms.
+
+### Important UI components
+
+- Sidebar.
+- Navbar.
+- Dashboard cards.
+- Data tables.
+- Search bar.
+- Modal dialogs.
+- Form components.
+- File upload component.
+- Approval timeline.
+- Notification dropdown.
+- Charts.
+- Pagination.
+- Status indicators.
+
+### Important design rule
+
+Every page should follow the same design system.
+
+The student dashboard, faculty dashboard, and admin dashboard should have consistent branding but different functionalities.
+
+---
+
+# 16. Security Requirements
+
+Because EduVault stores sensitive student information, security is essential.
+
+The platform should include:
+
+1. Secure authentication.
+2. Password hashing using Argon2id or bcrypt.
+3. Role-based access control.
+4. Permission-based API protection.
+5. Input validation.
+6. SQL injection protection.
+7. Secure file uploads.
+8. Private document storage.
+9. Audit logging.
+10. Session expiration.
+11. Rate limiting.
+12. HTTPS.
+13. Database backups.
+14. Secure password reset.
+15. Protection against unauthorised data access.
+
+### Very important
+
+A student should only be able to access their own records.
+
+For example:
+
+Student A must not be able to access Student B's marksheet by modifying a URL.
+
+The backend must verify ownership and permissions on every relevant request.
+
+---
+
+# 17. Complete Workflow of EduVault
+
+Here is how all the major components connect.
+
+
+
+### Overall workflow
+
+**1. Registration**
+
+Student registers on EduVault.
+
+↓
+
+**2. Authentication**
+
+System verifies the account.
+
+↓
+
+**3. Student Profile**
+
+Student receives a centralised digital profile.
+
+↓
+
+**4. Academic Integration**
+
+Academic information is connected to the student account.
+
+↓
+
+**5. Document Management**
+
+Student uploads and accesses documents.
+
+↓
+
+**6. Service Management**
+
+Student applies for institutional services.
+
+↓
+
+**7. Workflow Automation**
+
+System automatically assigns requests to responsible departments.
+
+↓
+
+**8. Approval**
+
+Faculty, HOD, or administrator processes requests.
+
+↓
+
+**9. Notification**
+
+Student receives status updates.
+
+↓
+
+**10. Completion**
+
+Student downloads the requested document or views the resolution.
+
+---
+
+# 18. Development Roadmap – Building EduVault From Zero
+
+Do not ask AI to build all 12 modules simultaneously.
+
+Build the application in phases.
+
+| Phase | Development | Priority |
+|---|---|---|
+| 1 | Project setup and architecture | Critical |
+| 2 | Database design | Critical |
+| 3 | Authentication and roles | Critical |
+| 4 | Student dashboard | Critical |
+| 5 | Student profiles | Critical |
+| 6 | Document Vault | High |
+| 7 | Service Request Management | Critical |
+| 8 | Workflow Automation | Critical |
+| 9 | Faculty and Admin Dashboards | High |
+| 10 | Academic Management | High |
+| 11 | Notifications | High |
+| 12 | Complaint Management | Medium |
+| 13 | Analytics | Medium |
+| 14 | AI Integration | Medium |
+| 15 | Testing and Deployment | Critical |
+
+### Recommended MVP
+
+For the first working version, focus on:
+
+1. Login and registration.
+2. Role-based dashboards.
+3. Student profiles.
+4. Document upload and management.
+5. Service request management.
+6. Approval workflows.
+7. Notifications.
+8. Admin management.
+
+Once this works properly, add AI and advanced analytics.
+
+---
+
+# 19. How to Explain EduVault to an AI So It Can Rebuild It
+
+This is the most important section.
+
+When you use an AI coding platform, don't simply write:
+
+"Create a student management system called EduVault."
+
+That is too vague.
+
+Instead, give the AI a complete product specification.
+
+Below is a master prompt you can use.
+
+## MASTER AI DEVELOPMENT PROMPT
+
+The following is your main instruction for an AI development agent.
+
+# PROJECT: EDUVAULT
+## Centralised Student Digital Platform
+
+### 1. PROJECT OVERVIEW
+
+Build a complete, modern, secure, scalable, web-based application named EduVault.
+
+EduVault is a Centralised Student Digital Platform that brings student profiles, academic records, document storage, institutional services, automated approval workflows, communication, and administrative operations into one unified ecosystem.
+
+The objective is to eliminate fragmented student management systems and provide students and educational institutions with one centralised digital platform.
+
+This must be a functional full-stack application, not just a UI prototype.
+
+### 2. TECHNOLOGY STACK
+
+Frontend:
+- React.js
+- TypeScript
+- Tailwind CSS
+- shadcn/ui
+- React Router
+- Recharts
+
+Backend:
+- Node.js
+- Express.js
+- TypeScript
+- REST APIs
+
+Database:
+- PostgreSQL
+
+Authentication:
+- Secure authentication
+- Role-based access control
+- Permission-based authorization
+
+File Storage:
+- Secure private object storage
+
+AI:
+- OpenAI API integration
+- AI-powered chatbot
+- Semantic search
+- OCR-based document extraction
+
+### 3. USER ROLES
+
+Create the following roles:
+
+1. Student
+2. Faculty
+3. Department Coordinator
+4. HOD
+5. Administrator
+6. Super Administrator
+
+Each role must have its own dashboard and permissions.
+
+Never allow a user to access another role's protected information without authorization.
+
+### 4. CORE MODULES
+
+Build the following modules:
+
+A. Authentication and User Management
+- Registration
+- Login
+- Logout
+- Password reset
+- Account management
+- Role-based access
+
+B. Student Profile Management
+- Personal details
+- Academic details
+- Contact information
+- Guardian information
+- Student ID
+- Profile management
+
+C. Academic Management
+- Courses
+- Departments
+- Semesters
+- Subjects
+- Attendance
+- Examination results
+- Academic history
+
+D. Digital Document Vault
+- Upload documents
+- Download documents
+- Preview documents
+- Document categorisation
+- Document verification
+- Document history
+
+E. Service Request Management
+- Bonafide certificate requests
+- Character certificate requests
+- Transcript requests
+- Leave applications
+- ID card requests
+- Fee-related requests
+- General applications
+
+F. Workflow Automation
+- Automatic department assignment
+- Approval stages
+- Request tracking
+- Request history
+- Rejection reasons
+- Escalation
+- Configurable workflows
+
+G. Fee Management
+- Fee details
+- Payment status
+- Payment history
+- Receipts
+
+H. Complaint Management
+- Complaint submission
+- Complaint assignment
+- Complaint tracking
+- Resolution history
+
+I. Notification Management
+- In-app notifications
+- Email notifications
+- Status notifications
+- Announcement notifications
+
+J. Analytics
+- Student statistics
+- Faculty statistics
+- Pending requests
+- Completed requests
+- Department performance
+- Document statistics
+
+K. AI Assistant
+- Student queries
+- Smart search
+- Document assistance
+- Service guidance
+- Application assistance
+- Administrative insights
+
+### 5. WORKFLOW REQUIREMENTS
+
+Implement a configurable workflow engine.
+
+Example:
+
+Bonafide Certificate:
+
+Student Submission
+→ Department Verification
+→ HOD Approval
+→ Certificate Generation
+→ Student Notification
+→ Download
+
+Leave Application:
+
+Student Submission
+→ Faculty Review
+→ HOD Approval
+→ Final Status
+→ Student Notification
+
+Every workflow must maintain:
+- Unique request ID
+- Current status
+- Assigned department
+- Assigned staff member
+- Submission timestamp
+- Approval history
+- Rejection reason
+- Completion timestamp
+
+### 6. FRONTEND REQUIREMENTS
+
+Create separate dashboards for:
+
+- Student
+- Faculty
+- Department Coordinator
+- HOD
+- Administrator
+- Super Administrator
+
+Use a consistent modern enterprise UI.
+
+Design requirements:
+- Deep navy blue primary colour
+- White cards
+- Teal accent colour
+- Modern typography
+- Responsive sidebar
+- Dashboard statistics
+- Data tables
+- Search and filtering
+- Notification panel
+- Charts
+- Clean forms
+- Status badges
+
+All buttons and navigation elements must work.
+
+Do not create non-functional placeholder buttons.
+
+### 7. DATABASE REQUIREMENTS
+
+Design a properly normalised PostgreSQL database.
+
+Create tables for:
+
+- Users
+- Roles
+- Permissions
+- Students
+- Faculty
+- Departments
+- Institutions
+- Courses
+- Semesters
+- Subjects
+- Enrollments
+- Attendance
+- Examinations
+- Results
+- Documents
+- Document Categories
+- Service Types
+- Service Requests
+- Workflow Definitions
+- Workflow Steps
+- Request History
+- Complaints
+- Complaint Comments
+- Fees
+- Payments
+- Notifications
+- Announcements
+- Audit Logs
+- AI Conversations
+
+Establish appropriate primary keys, foreign keys, relationships, constraints, and indexes.
+
+### 8. SECURITY REQUIREMENTS
+
+- Hash passwords securely.
+- Implement role-based permissions.
+- Validate all API inputs.
+- Protect private student records.
+- Restrict document access.
+- Implement secure file uploads.
+- Prevent unauthorized access.
+- Maintain audit logs.
+- Use environment variables for secrets.
+- Never expose API keys in frontend code.
+
+### 9. AI REQUIREMENTS
+
+Implement an AI assistant that can answer student questions using authorised EduVault information.
+
+The assistant should be capable of:
+- Explaining institutional services.
+- Helping students find documents.
+- Explaining application procedures.
+- Retrieving application status through secure backend APIs.
+- Providing relevant academic information.
+- Searching institutional knowledge.
+
+The AI must never independently approve requests, change academic records, or bypass authorization.
+
+### 10. DEVELOPMENT PROCESS
+
+Develop the project in the following order:
+
+Phase 1: Project architecture and setup.
+
+Phase 2: Database design and configuration.
+
+Phase 3: Authentication and role management.
+
+Phase 4: Student dashboard and profile.
+
+Phase 5: Document Vault.
+
+Phase 6: Service Request Management.
+
+Phase 7: Workflow Automation.
+
+Phase 8: Faculty and Admin Dashboards.
+
+Phase 9: Academic Management.
+
+Phase 10: Notifications and Complaints.
+
+Phase 11: AI Integration.
+
+Phase 12: Testing and Deployment.
+
+Complete and test each phase before moving to the next.
+
+### 11. IMPORTANT DEVELOPMENT INSTRUCTIONS
+
+Do not build only a frontend prototype.
+
+Build actual backend functionality and database integration.
+
+Do not use hardcoded dashboard statistics as real data.
+
+All important operations must use backend APIs.
+
+Use reusable components and modular architecture.
+
+Create proper loading states, error states, empty states, and success messages.
+
+Maintain clean code and a logical folder structure.
+
+Do not break previously implemented features when adding new modules.
+
+Create database migrations and seed data.
+
+Include documentation explaining how to install, configure, run, and deploy the project.
+
+### 12. FINAL EXPECTED RESULT
+
+Deliver a complete, responsive, secure, full-stack Centralised Student Digital Platform.
+
+The final application must allow students to manage their digital academic identity, documents, and institutional services from one place while allowing educational institutions to manage approvals, workflows, records, and administrative operations through a centralised system.
+
+The platform must be functional, scalable, maintainable, and ready for further development.
+
+---
+
+# 20. Recommended Folder Structure
+
+Your AI should create a clean project structure like this:
+
+```text
+EduVault/
+│
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── layouts/
+│   │   ├── pages/
+│   │   │   ├── auth/
+│   │   │   ├── student/
+│   │   │   ├── faculty/
+│   │   │   ├── hod/
+│   │   │   └── admin/
+│   │   ├── hooks/
+│   │   ├── services/
+│   │   ├── context/
+│   │   ├── types/
+│   │   ├── utils/
+│   │   └── App.tsx
+│   │
+│   └── package.json
+│
+├── backend/
+│   ├── src/
+│   │   ├── config/
+│   │   ├── controllers/
+│   │   ├── middleware/
+│   │   ├── models/
+│   │   ├── routes/
+│   │   ├── services/
+│   │   ├── workflows/
+│   │   ├── ai/
+│   │   ├── utils/
+│   │   └── server.ts
+│   │
+│   └── package.json
+│
+├── database/
+│   ├── migrations/
+│   ├── seeds/
+│   └── schema.sql
+│
+├── storage/
+│
+├── docs/
+│   ├── SRS.md
+│   ├── API_DOCUMENTATION.md
+│   ├── DATABASE.md
+│   └── ARCHITECTURE.md
+│
+├── .env.example
+├── README.md
+└── package.json
+```
+
+This structure will make the project easier to maintain and expand.
+
+---
+
+# 21. What Makes EduVault Different From a Normal Student Management System?
+
+This is important when presenting the project to your mentor.
+
+| Feature | Normal Student Portal | EduVault |
+|---|---|---|
+| Student Information | Basic records | Centralised digital identity |
+| Documents | Scattered storage | Digital Document Vault |
+| Applications | Manual processing | Automated workflows |
+| Approvals | Manual communication | Configurable approval routing |
+| Tracking | Limited tracking | Complete request lifecycle |
+| Notifications | Basic notifications | Event-driven notifications |
+| Departments | Separate operations | Connected institutional ecosystem |
+| AI | Usually unavailable | AI-powered assistance |
+| Analytics | Basic reports | Centralised analytics |
+| Integration | Limited | Modular integration architecture |
+
+The biggest difference is that EduVault combines **Student Information Management + Digital Document Management + ServiceNow-style Workflow Automation + AI Assistance**.
+
+---
+
+# 22. What Should Be the Final Vision of EduVault?
+
+I would divide the long-term vision into three levels.
+
+### Level 1 – Digital Student Platform
+
+- Student profiles.
+- Academic records.
+- Digital documents.
+- Service applications.
+- Notifications.
+
+### Level 2 – Intelligent Institutional Platform
+
+- Automated workflows.
+- Approval management.
+- Department coordination.
+- Analytics.
+- AI assistance.
+- Smart document processing.
+
+### Level 3 – Complete Educational Ecosystem
+
+- Multiple colleges and institutions.
+- University integration.
+- Learning Management System integration.
+- Payment gateway integration.
+- Government academic document integration, where authorised.
+- Mobile application.
+- Advanced AI analytics.
+- Inter-institutional document verification.
+
+---
+
+# 23. My Most Important Recommendation
+
+If you are rebuilding EduVault using AI, remember these five things:
+
+1. **First build the database.** Without a proper database, the platform will become difficult to maintain.
+
+2. **Build authentication and permissions early.** Every role must have clearly defined access.
+
+3. **Give special attention to the workflow engine.** This is what makes EduVault different from a basic student management portal.
+
+4. **Make the frontend and backend genuinely connected.** Every button, form, dashboard, and application should perform a real operation.
+
+5. **Add AI after the core system works.** AI should make EduVault smarter, not compensate for incomplete functionality.
+
+### One-line definition for your mentor
+
+"EduVault is an AI-enabled Centralised Student Digital Platform that integrates academic records, digital document management, institutional services, and automated approval workflows into one secure ecosystem, creating a unified digital experience for students and educational institutions."
+
+---
+
+**My suggestion for the actual rebuild:** Start with the Student Dashboard, Admin Dashboard, Digital Document Vault, and Service Request Workflow. These four components will demonstrate the central idea of EduVault and give you a strong functional foundation before adding the remaining modules.

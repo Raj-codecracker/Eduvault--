@@ -1,0 +1,346 @@
+import type {
+  AcademicRecord,
+  Announcement,
+  Complaint,
+  RequestHistoryEntry,
+  RequestStatus,
+  ServiceRequest,
+  UserProfile,
+  UserRole,
+  VaultDocument,
+  WorkflowDefinition,
+} from './types';
+
+export const ROLE_LABELS: Record<UserRole, string> = {
+  student: 'Student',
+  faculty: 'Faculty',
+  coordinator: 'Dept. Coordinator',
+  hod: 'Head of Department',
+  admin: 'Administrator',
+  super_admin: 'Super Admin',
+};
+
+export function calculateAttendancePercentage(attended: number, total: number): number {
+  if (total <= 0 || attended < 0) return 0;
+  const pct = (attended / total) * 100;
+  return Math.round(Math.min(100, pct) * 10) / 10;
+}
+
+export function gradeToPoints(grade: string): number {
+  const map: Record<string, number> = {
+    'A+': 10,
+    A: 9.5,
+    'A-': 9,
+    'B+': 8.5,
+    B: 8,
+    'B-': 7.5,
+    'C+': 7,
+    C: 6.5,
+    D: 5,
+    F: 0,
+  };
+  return map[grade] ?? 0;
+}
+
+export function marksToGrade(internal: number, external: number): string {
+  const avg = Math.round((internal + external) / 2);
+  if (avg >= 90) return 'A+';
+  if (avg >= 85) return 'A';
+  if (avg >= 80) return 'A-';
+  if (avg >= 75) return 'B+';
+  if (avg >= 70) return 'B';
+  if (avg >= 65) return 'B-';
+  if (avg >= 60) return 'C+';
+  if (avg >= 50) return 'C';
+  if (avg >= 40) return 'D';
+  return 'F';
+}
+
+export interface AcademicSummary {
+  overallAttendance: number;
+  totalCredits: number;
+  gpa: number;
+  lowAttendanceSubjects: AcademicRecord[];
+}
+
+export function calculateAcademicSummary(records: AcademicRecord[]): AcademicSummary {
+  if (records.length === 0) {
+    return { overallAttendance: 0, totalCredits: 0, gpa: 0, lowAttendanceSubjects: [] };
+  }
+
+  let totalAttended = 0;
+  let totalClasses = 0;
+  let totalCredits = 0;
+  let weightedPoints = 0;
+  const lowAttendanceSubjects: AcademicRecord[] = [];
+
+  for (const r of records) {
+    totalAttended += r.attendedClasses;
+    totalClasses += r.totalClasses;
+    totalCredits += r.credits;
+    weightedPoints += gradeToPoints(r.grade) * r.credits;
+    if (calculateAttendancePercentage(r.attendedClasses, r.totalClasses) < 75) {
+      lowAttendanceSubjects.push(r);
+    }
+  }
+
+  const overallAttendance = calculateAttendancePercentage(totalAttended, totalClasses);
+  const gpa = totalCredits > 0 ? Math.round((weightedPoints / totalCredits) * 100) / 100 : 0;
+
+  return { overallAttendance, totalCredits, gpa, lowAttendanceSubjects };
+}
+
+export function generateRequestCode(year: number, sequenceNumber: number): string {
+  const padded = String(Math.max(1, sequenceNumber)).padStart(6, '0');
+  return `EDV-${year}-${padded}`;
+}
+
+export function generateComplaintCode(year: number, sequenceNumber: number): string {
+  const padded = String(Math.max(1, sequenceNumber)).padStart(4, '0');
+  return `GRV-${year}-${padded}`;
+}
+
+export type WorkflowAction = 'advance' | 'approve' | 'request_info' | 'reject' | 'cancel';
+
+export function isStaffRole(role: UserRole): boolean {
+  return role !== 'student';
+}
+
+export function canUserAccessRecord(
+  role: UserRole,
+  currentUserId: string,
+  ownerId: string
+): boolean {
+  if (isStaffRole(role)) return true;
+  return currentUserId === ownerId;
+}
+
+export function canUserApproveRequests(role: UserRole): boolean {
+  return ['faculty', 'coordinator', 'hod', 'admin', 'super_admin'].includes(role);
+}
+
+export function canUserConfigureWorkflows(role: UserRole): boolean {
+  return role === 'admin' || role === 'super_admin';
+}
+
+export function advanceWorkflowRequest(
+  request: ServiceRequest,
+  workflow: WorkflowDefinition | undefined,
+  action: WorkflowAction,
+  actorName: string,
+  actorRole: UserRole,
+  note: string,
+  timestampIso: string
+): ServiceRequest {
+  if (request.status === 'Completed' || request.status === 'Cancelled') {
+    throw new Error(`Cannot modify a request in terminal status: ${request.status}`);
+  }
+
+  const stages = workflow?.stages?.length ? workflow.stages : ['Department Staff', 'HOD'];
+
+  if (action === 'cancel') {
+    if (request.status !== 'Submitted' && request.status !== 'Pending Student Information') {
+      throw new Error('Only Submitted or Pending Information requests can be cancelled.');
+    }
+    const entry: RequestHistoryEntry = {
+      id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      requestId: request.id,
+      action: 'Cancelled by Student',
+      actorName,
+      actorRole,
+      note: note || 'Request withdrawn by student.',
+      status: 'Cancelled',
+      createdAt: timestampIso,
+    };
+    return {
+      ...request,
+      status: 'Cancelled',
+      updatedAt: timestampIso,
+      history: [...request.history, entry],
+    };
+  }
+
+  if (!canUserApproveRequests(actorRole)) {
+    throw new Error('Unauthorized: Student accounts cannot process workflow stages.');
+  }
+
+  if (action === 'reject') {
+    if (!note.trim()) {
+      throw new Error('A rejection reason is required.');
+    }
+    const entry: RequestHistoryEntry = {
+      id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      requestId: request.id,
+      action: 'Request Rejected',
+      actorName,
+      actorRole,
+      note: note.trim(),
+      status: 'Rejected',
+      createdAt: timestampIso,
+    };
+    return {
+      ...request,
+      status: 'Rejected',
+      rejectionReason: note.trim(),
+      updatedAt: timestampIso,
+      history: [...request.history, entry],
+    };
+  }
+
+  if (action === 'request_info') {
+    const entry: RequestHistoryEntry = {
+      id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      requestId: request.id,
+      action: 'Requested Student Information',
+      actorName,
+      actorRole,
+      note: note.trim() || 'Additional supporting information requested.',
+      status: 'Pending Student Information',
+      createdAt: timestampIso,
+    };
+    return {
+      ...request,
+      status: 'Pending Student Information',
+      updatedAt: timestampIso,
+      history: [...request.history, entry],
+    };
+  }
+
+  // 'advance' or 'approve'
+  const nextStageIndex = request.currentStageIndex + 1;
+  const isFinalStage = action === 'approve' || nextStageIndex >= stages.length;
+
+  if (isFinalStage) {
+    const issuesCertificate =
+      request.serviceType.toLowerCase().includes('certificate') ||
+      request.serviceType.toLowerCase().includes('transcript') ||
+      request.serviceType.toLowerCase().includes('receipt');
+
+    const finalStatus: RequestStatus = issuesCertificate ? 'Completed' : 'Approved';
+    const entry: RequestHistoryEntry = {
+      id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      requestId: request.id,
+      action: issuesCertificate ? 'Approved & Certificate Issued' : 'Final Approval Granted',
+      actorName,
+      actorRole,
+      note: note.trim() || 'All workflow stages verified and approved.',
+      status: finalStatus,
+      createdAt: timestampIso,
+    };
+
+    return {
+      ...request,
+      status: finalStatus,
+      currentStageIndex: Math.max(0, stages.length - 1),
+      assignedRole: 'Completed',
+      certificateIssued: issuesCertificate,
+      updatedAt: timestampIso,
+      history: [...request.history, entry],
+    };
+  }
+
+  const nextAssignee = stages[nextStageIndex] || 'HOD';
+  const entry: RequestHistoryEntry = {
+    id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    requestId: request.id,
+    action: `Stage Verified — Routed to ${nextAssignee}`,
+    actorName,
+    actorRole,
+    note: note.trim() || `Forwarded to ${nextAssignee} for next approval stage.`,
+    status: 'Under Review',
+    createdAt: timestampIso,
+  };
+
+  return {
+    ...request,
+    status: 'Under Review',
+    currentStageIndex: nextStageIndex,
+    assignedRole: nextAssignee,
+    updatedAt: timestampIso,
+    history: [...request.history, entry],
+  };
+}
+
+export interface SearchResults {
+  requests: ServiceRequest[];
+  documents: VaultDocument[];
+  academics: AcademicRecord[];
+  complaints: Complaint[];
+  announcements: Announcement[];
+  users: UserProfile[];
+}
+
+export function searchEduVaultRecords(
+  queryText: string,
+  data: {
+    requests: ServiceRequest[];
+    documents: VaultDocument[];
+    academics: AcademicRecord[];
+    complaints: Complaint[];
+    announcements: Announcement[];
+    users: UserProfile[];
+  },
+  role: UserRole,
+  currentUserId: string
+): SearchResults {
+  const q = queryText.trim().toLowerCase();
+  if (!q) {
+    return {
+      requests: [],
+      documents: [],
+      academics: [],
+      complaints: [],
+      announcements: [],
+      users: [],
+    };
+  }
+
+  return {
+    requests: data.requests.filter(
+      (r) =>
+        canUserAccessRecord(role, currentUserId, r.ownerId) &&
+        (r.requestCode.toLowerCase().includes(q) ||
+          r.serviceType.toLowerCase().includes(q) ||
+          r.purpose.toLowerCase().includes(q) ||
+          r.studentName.toLowerCase().includes(q) ||
+          r.status.toLowerCase().includes(q))
+    ),
+    documents: data.documents.filter(
+      (d) =>
+        canUserAccessRecord(role, currentUserId, d.ownerId) &&
+        (d.title.toLowerCase().includes(q) ||
+          d.category.toLowerCase().includes(q) ||
+          d.fileName.toLowerCase().includes(q) ||
+          d.status.toLowerCase().includes(q))
+    ),
+    academics: data.academics.filter(
+      (a) =>
+        canUserAccessRecord(role, currentUserId, a.ownerId) &&
+        (a.subjectCode.toLowerCase().includes(q) ||
+          a.subjectName.toLowerCase().includes(q) ||
+          a.grade.toLowerCase().includes(q))
+    ),
+    complaints: data.complaints.filter(
+      (c) =>
+        canUserAccessRecord(role, currentUserId, c.ownerId) &&
+        (c.complaintCode.toLowerCase().includes(q) ||
+          c.subject.toLowerCase().includes(q) ||
+          c.category.toLowerCase().includes(q) ||
+          c.status.toLowerCase().includes(q))
+    ),
+    announcements: data.announcements.filter(
+      (a) =>
+        a.title.toLowerCase().includes(q) ||
+        a.body.toLowerCase().includes(q) ||
+        a.department.toLowerCase().includes(q)
+    ),
+    users: isStaffRole(role)
+      ? data.users.filter(
+          (u) =>
+            u.displayName.toLowerCase().includes(q) ||
+            u.enrollmentId.toLowerCase().includes(q) ||
+            u.department.toLowerCase().includes(q)
+        )
+      : [],
+  };
+}
