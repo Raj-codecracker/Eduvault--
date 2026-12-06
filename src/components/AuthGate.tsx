@@ -1,4 +1,5 @@
 import { ArrowRight, Building2, FileCheck2, ShieldCheck, Workflow } from 'lucide-react';
+import campusArchBanner from '../assets/images/campus_arch_banner_1796486664932.jpg';
 import { useEduVault } from '../context/EduVaultContext';
 import { ROLE_LABELS } from '../domain/eduvaultEngine';
 import type { UserRole } from '../domain/types';
@@ -90,7 +91,7 @@ export function AuthGate() {
 
           <div className="lg:col-span-6 relative min-h-[280px] bg-[#0F1E36]">
             <img
-              src="/src/assets/images/campus_arch_banner_1796486664932.jpg"
+              src={campusArchBanner}
               alt="Modern university academic building exterior"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover lg:h-full"

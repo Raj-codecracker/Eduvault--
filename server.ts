@@ -92,6 +92,25 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
 
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  app.use('/api', (req, res, next) => {
+    const requestOrigin = req.headers.origin?.replace(/\/+$/, '');
+    if (requestOrigin && allowedOrigins.includes(requestOrigin)) {
+      res.setHeader('Access-Control-Allow-Origin', requestOrigin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    }
+    if (req.method === 'OPTIONS') {
+      return res.sendStatus(204);
+    }
+    return next();
+  });
+
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', service: 'EduVault API' });
   });

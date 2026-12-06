@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Bot, Send, ShieldAlert } from 'lucide-react';
 import { useEduVault } from '../context/EduVaultContext';
 import { calculateAcademicSummary } from '../domain/eduvaultEngine';
+import { postAiJson } from '../lib/api';
 
 interface ChatMessage {
   id: string;
@@ -54,37 +55,28 @@ export function AiAssistantView() {
     setError(null);
 
     try {
-      const resp = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: trimmed,
-          history: nextHistory.slice(-10).map((m) => ({ role: m.role, text: m.text })),
-          context: {
-            userRole: currentUser.role,
-            userName: currentUser.displayName,
-            department: currentUser.department,
-            enrollmentId: currentUser.enrollmentId,
-            attendancePercent: summary.overallAttendance,
-            gpa: summary.gpa,
-            pendingRequestsCount: myRequests.filter((r) => r.status !== 'Completed').length,
-            recentRequests: myRequests.slice(0, 5).map((r) => ({
-              requestCode: r.requestCode,
-              serviceType: r.serviceType,
-              status: r.status,
-              assignedRole: r.assignedRole,
-            })),
-            pendingFeesTotal,
-            documentCount: myDocs.length,
-            availableServices: workflows.map((w) => w.serviceType),
-          },
-        }),
+      const data = await postAiJson<{ reply: string }>('/api/ai/chat', {
+        message: trimmed,
+        history: nextHistory.slice(-10).map((m) => ({ role: m.role, text: m.text })),
+        context: {
+          userRole: currentUser.role,
+          userName: currentUser.displayName,
+          department: currentUser.department,
+          enrollmentId: currentUser.enrollmentId,
+          attendancePercent: summary.overallAttendance,
+          gpa: summary.gpa,
+          pendingRequestsCount: myRequests.filter((r) => r.status !== 'Completed').length,
+          recentRequests: myRequests.slice(0, 5).map((r) => ({
+            requestCode: r.requestCode,
+            serviceType: r.serviceType,
+            status: r.status,
+            assignedRole: r.assignedRole,
+          })),
+          pendingFeesTotal,
+          documentCount: myDocs.length,
+          availableServices: workflows.map((w) => w.serviceType),
+        },
       });
-
-      const data = await resp.json();
-      if (!resp.ok) {
-        throw new Error(data.error || 'AI Assistant could not respond.');
-      }
 
       setMessages((prev) => [
         ...prev,

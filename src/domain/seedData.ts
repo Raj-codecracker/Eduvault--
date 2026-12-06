@@ -26,7 +26,7 @@ export const SEED_USERS: UserProfile[] = [
     semester: 5,
     admissionYear: 2024,
     status: 'active',
-    avatarUrl: '/src/assets/images/avatar_student_portrait_1796486665285.jpg',
+    avatarUrl: 'src/assets/images/avatar_student_portrait_1796486665285.jpg',
   },
   {
     uid: 'stu-meera-002',
@@ -60,7 +60,7 @@ export const SEED_USERS: UserProfile[] = [
     semester: 5,
     admissionYear: 2019,
     status: 'active',
-    avatarUrl: '/src/assets/images/avatar_faculty_portrait_1796486666479.jpg',
+    avatarUrl: 'src/assets/images/avatar_faculty_portrait_1796486666479.jpg',
   },
   {
     uid: 'coord-iyer-201',
@@ -83,7 +83,7 @@ export const SEED_USERS: UserProfile[] = [
     semester: 5,
     admissionYear: 2014,
     status: 'active',
-    avatarUrl: '/src/assets/images/avatar_faculty_portrait_1796486666479.jpg',
+    avatarUrl: 'src/assets/images/avatar_faculty_portrait_1796486666479.jpg',
   },
   {
     uid: 'adm-kapoor-401',

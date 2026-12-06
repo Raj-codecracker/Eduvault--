@@ -4,6 +4,7 @@ import { StatusText } from '../components/StatusText';
 import { useEduVault } from '../context/EduVaultContext';
 import { isStaffRole } from '../domain/eduvaultEngine';
 import type { DocumentCategory, VaultDocument } from '../domain/types';
+import { postAiJson } from '../lib/api';
 
 const CATEGORIES: ('All' | DocumentCategory)[] = [
   'All',
@@ -69,17 +70,14 @@ export function DocumentsView() {
     setAiClassifying(true);
     setAiError(null);
     try {
-      const resp = await fetch('/api/ai/classify-document', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fileName: fileName || 'document.pdf',
-          title,
-          textExcerpt,
-        }),
+      const data = await postAiJson<{
+        suggestedCategory?: DocumentCategory;
+        extractedSummary?: string;
+      }>('/api/ai/classify-document', {
+        fileName: fileName || 'document.pdf',
+        title,
+        textExcerpt,
       });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Classification failed.');
       if (data.suggestedCategory) setCategory(data.suggestedCategory);
       if (data.extractedSummary) setAiSummary(data.extractedSummary);
     } catch (err) {

@@ -22,6 +22,7 @@ import {
   calculateAttendancePercentage,
   isStaffRole,
 } from '../domain/eduvaultEngine';
+import { postAiJson } from '../lib/api';
 
 export function OverviewView() {
   const {
@@ -86,31 +87,33 @@ export function OverviewView() {
     setInsightsLoading(true);
     setInsightsError(null);
     try {
-      const resp = await fetch('/api/ai/insights', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          departmentSummary: departments.map((d) => ({
-            department: d.name,
-            pendingRequests: requests.filter(
-              (r) => r.department === d.name && r.status !== 'Completed'
-            ).length,
-            avgResolutionDays: 2.1,
-            pendingVerifications: pendingDocs.length,
-            openComplaints: complaints.filter(
-              (c) => c.department === d.name && c.status !== 'Closed'
-            ).length,
-          })),
-          topComplaintCategories: [
-            { category: 'Infrastructure Issues', count: complaints.filter((c) => c.category === 'Infrastructure Issues').length },
-            { category: 'Examination Issues', count: complaints.filter((c) => c.category === 'Examination Issues').length },
-          ],
-        }),
+      const data = await postAiJson<{
+        executiveSummary: string;
+        bottlenecks: string[];
+        recommendations: string[];
+      }>('/api/ai/insights', {
+        departmentSummary: departments.map((d) => ({
+          department: d.name,
+          pendingRequests: requests.filter(
+            (r) => r.department === d.name && r.status !== 'Completed'
+          ).length,
+          avgResolutionDays: 2.1,
+          pendingVerifications: pendingDocs.length,
+          openComplaints: complaints.filter(
+            (c) => c.department === d.name && c.status !== 'Closed'
+          ).length,
+        })),
+        topComplaintCategories: [
+          {
+            category: 'Infrastructure Issues',
+            count: complaints.filter((c) => c.category === 'Infrastructure Issues').length,
+          },
+          {
+            category: 'Examination Issues',
+            count: complaints.filter((c) => c.category === 'Examination Issues').length,
+          },
+        ],
       });
-      const data = await resp.json();
-      if (!resp.ok) {
-        throw new Error(data.error || 'Could not generate AI insights.');
-      }
       setInsights(data);
     } catch (err) {
       setInsightsError(err instanceof Error ? err.message : 'Insights request failed.');
